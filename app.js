@@ -25,7 +25,7 @@ const L = {
 const db = {
   me: L.get('me', null), riders: L.get('riders', []), sessions: L.get('sessions', []), events: L.get('events', {}),
   gpx: L.get('gpx', {}), outbox: L.get('outbox', []), failed: L.get('failed', []), offset: L.get('offset', 0),
-  coaches: L.get('coaches', []), pend: L.get('pend', {}), live: L.get('live', {})
+  coaches: L.get('coaches', []), pend: L.get('pend', {}), live: L.get('live', {}), screens: L.get('screens', [])
 };
 const save = (...keys) => keys.forEach(k => L.set(k, db[k]));
 
@@ -69,11 +69,8 @@ const uuid = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID()
 const now = () => Date.now() + db.offset;
 const iso = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const today = () => iso(Date.now());
-function fmt(ms, dec) {
-  dec = dec == null ? 2 : dec; if (ms == null || isNaN(ms)) return '–'; ms = Math.max(0, ms);
-  const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000, k = dec === 1 ? 10 : 100, f = Math.floor(s * k) / k;
-  return m + ':' + (f < 10 ? '0' : '') + f.toFixed(dec);
-}
+const CORE = self.CHRONO_CORE;      // core.js: times and rankings, shared with the result screen
+const fmt = CORE.fmt;
 const nRiders = n => t('riders.count', { n });
 const nRuns = n => t('runs.count', { n });
 const fDate = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } };
@@ -104,34 +101,19 @@ const isAdmin = () => db.me && db.me.role === 'admin';
 
 /* ---------- runs, computed from the event log ---------- */
 // Taps cancelled by a 'void'. Undoing a correction voids its 'void' rows, which brings the original taps back.
-function voidedOf(evs) { const vs = evs.filter(e => e.type === 'void'), ids = new Set(vs.map(e => e.id)), undone = new Set(vs.filter(e => ids.has(e.target)).map(e => e.target));
-  return new Set(vs.filter(e => !undone.has(e.id) && !ids.has(e.target)).map(e => e.target)); }
-function runsOf(sid) {
-  const evs = db.events[sid] || [], voided = voidedOf(evs);
-  const list = evs.filter(e => e.type !== 'void' && e.type !== 'trial' && !voided.has(e.id)).sort((a, b) => a.ts - b.ts);
-  const open = {}, runs = [], orph = {};
-  for (const e of list) {
-    const o = open[e.rider_id];
-    if (e.type === 'start') {
-      if (!o) { const r = { id: e.id, riderId: e.rider_id, start: e.ts, splits: [], laps: [], end: null, evs: [e.id] }; open[e.rider_id] = r; runs.push(r); orph[e.rider_id] = 0; }
-    } else if (o) {
-      o.evs.push(e.id);
-      if (e.type === 'split') o.splits.push(e.ts); else if (e.type === 'lap') o.laps.push(e.ts);
-      // A finish whose target is the run's start marks an abandon (DNF): stored as a finish row, so no database change is needed.
-      else if (e.type === 'finish') { if (e.target) o.dnf = e.ts; else o.end = e.ts; delete open[e.rider_id]; }
-    } else orph[e.rider_id] = (orph[e.rider_id] || 0) + 1;
-  }
-  ORPH = orph;
-  return runs;
-}
+// The rules (undo, DNF, laps) are in core.js.
+function runsOf(sid) { const o = CORE.runsOf(db.events[sid] || []); ORPH = o.orph; return o.runs; }
 const active = r => R.find(x => x.riderId === r && x.end == null && x.dnf == null);
 const dnfs = r => R.filter(x => x.riderId === r && x.dnf != null).length;
 // A session is frozen from the day after its date: no more timing, results can only be corrected
 // by an admin who switches on "Edit" in the Results tab (corrections are logged like any tap).
 const locked = s => !!s && s.date < today();
 const editing = s => locked(s) && isAdmin() && ui.editSid === s.id;
-const canChange = s => !locked(s) || editing(s);
-function guard() { const s = cur(); if (canChange(s)) return true; toast(t('lock.blocked')); return false; }
+// Locked by an admin (competition, version 1.12): the database refuses every new tap until it is unlocked.
+const sealed = s => !!s && s.locked === true;
+const canChange = s => !sealed(s) && (!locked(s) || editing(s));
+function guard() { const s = cur(); if (canChange(s)) return true; toast(t(sealed(s) ? 'seal.blocked' : 'lock.blocked')); return false; }
+const sealTag = s => sealed(s) ? ` <span class="tag seal">${t('seal.tag')}</span>` : '';
 const times = r => R.filter(x => x.riderId === r && x.end != null).map(x => x.end - x.start);
 // Laps done by a rider: a finished run on a circuit is its laps (each "Lap" tap) plus the last one ended by "Finish"
 // Lap times of a run: each "Lap" tap ends a lap; "Finish" ends the last one (an abandon has no last lap)
@@ -179,6 +161,7 @@ async function push() {
       else res = await sb.from(op.t).delete().eq('id', op.id);
       if (res.error) {
         if (isNetErr(res.error)) { setNet(false); break; }
+        if (op.t === 'events' && res.error.code === '42501' && await dropSealed(db.outbox.slice(0, n))) continue;
         if (isAuthErr(res)) { authed = false; toast(t('toast.sessionExpired')); break; }
         console.warn('change rejected', op, res.error);
         db.failed.push(...db.outbox.slice(0, n).map(o => ({ op: o, error: res.error.message }))); save('failed');
@@ -189,6 +172,19 @@ async function push() {
   } catch (e) { setNet(false); } finally { pushing = false; paintNet(); }
 }
 
+// Taps refused because an admin locked their session: set aside (in db.failed) instead of blocking the queue.
+async function dropSealed(ops) {
+  if (noLiveCol) return false;
+  const sids = [...new Set(ops.map(o => o.row.session_id))];
+  const { data, error } = await sb.from('sessions').select('id,locked').in('id', sids);
+  if (error || !data) return false;
+  const shut = new Set(data.filter(x => x.locked).map(x => x.id)); if (!shut.size) return false;
+  const out = db.outbox.filter(o => o.t === 'events' && o.k === 'ins' && shut.has(o.row.session_id)), gone = new Set(out.map(o => o.row.id));
+  db.failed.push(...out.map(o => ({ op: o, error: 'session locked' }))); db.outbox = db.outbox.filter(o => !out.includes(o));
+  shut.forEach(id => { const s = db.sessions.find(x => x.id === id); if (s) s.locked = true; if (db.events[id]) db.events[id] = db.events[id].filter(e => !gone.has(e.id)); });
+  save('failed', 'outbox', 'sessions', 'events'); toast(t('seal.refused', { n: out.length })); render(true);
+  return true;
+}
 const pendIds = (tb, k) => new Set(db.outbox.filter(o => o.t === tb && (!k || o.k === k)).map(o => o.k === 'ins' ? o.row.id : o.id));
 function mergeRows(local, server, tb) {
   const keep = pendIds(tb), gone = pendIds(tb, 'del'), m = new Map(server.map(x => [x.id, x]));
@@ -200,10 +196,11 @@ async function pull() {
   try {
     const [r, s] = await Promise.all([
       sb.from('riders').select(noCatCol ? 'id,name,grp,active' : 'id,name,grp,active,category').order('name'),
-      sb.from('sessions').select('id,name,date,archived,rider_ids' + (noTrialCol ? '' : ',trial') + (noKindCol ? '' : ',kind')).order('date', { ascending: false })
+      sb.from('sessions').select('id,name,date,archived,rider_ids' + (noTrialCol ? '' : ',trial') + (noKindCol ? '' : ',kind') + (noLiveCol ? '' : ',locked,mode')).order('date', { ascending: false })
     ]);
     if (r.error && r.error.code === '42703' && !noCatCol) { noCatCol = true; return pull(); }
     if (s.error && s.error.code === '42703') {   // columns added by update-1.9.sql (trial) and update-1.10.sql (kind) not there yet
+      if (/locked|mode/.test(s.error.message) && !noLiveCol) { noLiveCol = true; return pull(); }   // update-1.12.sql not run yet
       if (/kind/.test(s.error.message) && !noKindCol) { noKindCol = true; return pull(); }
       if (!noTrialCol) { noTrialCol = true; return pull(); }
       if (!noKindCol) { noKindCol = true; return pull(); }
@@ -211,11 +208,11 @@ async function pull() {
     const err = r.error || s.error;
     if (err) { if (isNetErr(err)) setNet(false); else if (isAuthErr(r.error ? r : s)) authed = false; paintNet(); return; }
     setNet(true);
-    db.riders = mergeRows(db.riders, r.data, 'riders'); const was = new Map(db.sessions.map(x => [x.id, x])); db.sessions = mergeRows(db.sessions, s.data, 'sessions'); db.sessions.forEach(x => { const o = was.get(x.id); if (o) ['trial', 'kind'].forEach(k => { if (!(k in x) && o[k]) x[k] = o[k]; }); });
+    db.riders = mergeRows(db.riders, r.data, 'riders'); const was = new Map(db.sessions.map(x => [x.id, x])); db.sessions = mergeRows(db.sessions, s.data, 'sessions'); db.sessions.forEach(x => { const o = was.get(x.id); if (o) ['trial', 'kind', 'locked', 'mode'].forEach(k => { if (!(k in x) && o[k]) x[k] = o[k]; }); });
     save('riders', 'sessions');
     if (ui.view === 'session' && !cur()) { ui.view = 'home'; toast(t('toast.sessionGone')); }
     if (ui.view === 'session') await pullEvents(ui.sid);
-    if (isAdmin()) await pullCoaches();
+    if (isAdmin()) { await pullCoaches(); if (ui.view === 'admin' && ui.adminTab === 'live') await pullScreens(); }
     render(true);
   } catch (e) { setNet(false); }
 }
@@ -293,6 +290,8 @@ async function afterLogin(user) {
   const { data, error } = await sb.from('allowed_users').select('email,name,role').eq('user_id', user.id).maybeSingle();
   if (error) { if (isNetErr(error)) setNet(false); if (!db.me || db.me.id !== user.id) { authed = false; toast(t('toast.serverUnreachable')); } paintNet(); return; }
   if (!data) { authed = false; db.me = null; save('me'); await sb.auth.signOut(); ui.view = 'login'; render(); toast(t('toast.notCoach')); return; }
+  if (data.role === 'screen') { location.replace('screen.html'); return; }   // a display account: open the result screen
+  if (data.role === 'sync') { authed = false; db.me = null; save('me'); await sb.auth.signOut(); ui.view = 'login'; render(); toast(t('seal.syncAccount')); return; }
   db.me = { id: user.id, email: data.email, name: data.name, role: data.role }; save('me');
   if (ui.view === 'login') ui.view = 'home';
   render(); subscribeMeta(); syncClock(); await push(); await pull();
@@ -340,7 +339,7 @@ const V = {
   home() {
     const td = today(), live = db.sessions.filter(s => !s.archived), arch = db.sessions.filter(s => s.archived).sort((a, b) => a.date < b.date ? 1 : -1);
     const up = live.filter(s => s.date >= td).sort((a, b) => a.date < b.date ? -1 : 1), past = live.filter(s => s.date < td).sort((a, b) => a.date < b.date ? 1 : -1);
-    const card = s => `<li><button class="card" data-act="open" data-id="${s.id}"><span class="grow"><b>${esc(s.name)}${kindTag(s)}</b><small>${fDate(s.date)} · ${nRiders(s.rider_ids.length)}</small></span>${s.archived ? `<span class="tag">${t('home.archivedTag')}</span>` : s.date === td ? `<span class="tag today">${t('home.todayTag')}</span>` : s.date > td ? `<span class="tag">${t('home.upcomingTag')}</span>` : ''}</button></li>`;
+    const card = s => `<li><button class="card" data-act="open" data-id="${s.id}"><span class="grow"><b>${esc(s.name)}${kindTag(s)}${sealTag(s)}</b><small>${fDate(s.date)} · ${nRiders(s.rider_ids.length)}</small></span>${s.archived ? `<span class="tag">${t('home.archivedTag')}</span>` : s.date === td ? `<span class="tag today">${t('home.todayTag')}</span>` : s.date > td ? `<span class="tag">${t('home.upcomingTag')}</span>` : ''}</button></li>`;
     const [c, lab] = netLabel();
     return `<header class="bar"><div class="brand">${logoImg('')}<h1>${esc(SET.appName)}<small>${esc([SET.clubName, db.me ? db.me.name : ''].filter(Boolean).join(' · '))}</small></h1></div>${isAdmin() ? `<button class="ghost" data-act="admin">${t('home.admin')}</button>` : ''}<button class="ghost" data-act="logout">${t('home.signOut')}</button></header>
     <div class="tools"><button class="net ${c}" id="net" data-act="sync"><i></i>${esc(lab)}</button></div>
@@ -355,16 +354,16 @@ const V = {
     const T = [['chrono', isTrial ? t('post.trial') : t('tab.chrono')], ['results', t('tab.results')], ['analysis', t('tab.analysis')], ['gpx', t('tab.gpx')], ['export', t('tab.export')], ['setup', t('tab.setup')]], [c, lab] = netLabel();
     return `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button><span style="flex:1"></span>
       <button class="net ${c}" id="net" data-act="sync"><i></i>${esc(lab)}</button></header>
-    <header class="bar" style="padding-top:0"><h1>${esc(s.name)}${kindTag(s)}<small>${fDate(s.date)} · ${nRiders(s.rider_ids.length)}${s.archived ? ' · ' + t('session.archived') : ''}</small></h1></header>
+    <header class="bar" style="padding-top:0"><h1>${esc(s.name)}${kindTag(s)}${sealTag(s)}<small>${fDate(s.date)} · ${nRiders(s.rider_ids.length)}${s.archived ? ' · ' + t('session.archived') : ''}</small></h1></header>
     <div class="tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" aria-selected="${ui.tab === k}" data-act="tab" data-id="${k}">${l}</button>`).join('')}</div>
-    ${ui.tab === 'chrono' ? isTrial ? trialView(s) : `${locked(s) || P.length < 2 ? '' : `<div class="label">${t('session.myPost')}</div><div class="seg">${P.map(([k, l]) => `<button aria-pressed="${ui.poste === k}" data-act="poste" data-id="${k}">${l}</button>`).join('')}</div>`}${ui.poste === 'trial' && !locked(s) ? trialView(s) : chrono(s)}` : ui.tab === 'setup' ? setupView(s) : ui.tab === 'results' ? results(s) : ui.tab === 'analysis' ? analysis(s) : ui.tab === 'export' ? exportView(s) : gpxView(s)}`;
+    ${ui.tab === 'chrono' ? isTrial ? trialView(s) : `${locked(s) || sealed(s) || P.length < 2 ? '' : `<div class="label">${t('session.myPost')}</div><div class="seg">${P.map(([k, l]) => `<button aria-pressed="${ui.poste === k}" data-act="poste" data-id="${k}">${l}</button>`).join('')}</div>`}${ui.poste === 'trial' && !locked(s) && !sealed(s) ? trialView(s) : chrono(s)}` : ui.tab === 'setup' ? setupView(s) : ui.tab === 'results' ? results(s) : ui.tab === 'analysis' ? analysis(s) : ui.tab === 'export' ? exportView(s) : gpxView(s)}`;
   },
   admin() {
-    const y = ui.adminTab === 'youth', riders = db.riders.filter(r => r.active !== false).sort((a, b) => a.name.localeCompare(b.name, LOC));
+    const y = ui.adminTab === 'youth', lv = ui.adminTab === 'live', riders = db.riders.filter(r => r.active !== false).sort((a, b) => a.name.localeCompare(b.name, LOC));
     return `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button></header>
     <header class="bar" style="padding-top:0"><h1>${t('admin.title')}<small>${t('admin.subtitle')}</small></h1></header>
-    <div class="tabs" role="tablist"><button role="tab" aria-selected="${y}" data-act="atab" data-id="youth">${t('admin.ridersTab', { n: riders.length })}</button><button role="tab" aria-selected="${!y}" data-act="atab" data-id="coach">${t('admin.coachesTab', { n: db.coaches.length })}</button></div>
-    ${y ? `<form class="inline" data-form="youth"><input id="new-youth" placeholder="${t('admin.fullName')}" autocomplete="off" required><input id="new-grp" placeholder="${t('admin.group')}" autocomplete="off" list="grp-list" style="flex:0 1 96px"><input id="new-cat" placeholder="${t('cat.label')}" autocomplete="off" list="cat-list" style="flex:0 1 84px"><button class="primary" type="submit">${t('common.add')}</button></form>
+    <div class="tabs" role="tablist"><button role="tab" aria-selected="${y}" data-act="atab" data-id="youth">${t('admin.ridersTab', { n: riders.length })}</button><button role="tab" aria-selected="${ui.adminTab === 'coach'}" data-act="atab" data-id="coach">${t('admin.coachesTab', { n: db.coaches.length })}</button><button role="tab" aria-selected="${lv}" data-act="atab" data-id="live">${t('live.tab')}</button></div>
+    ${lv ? liveView() : y ? `<form class="inline" data-form="youth"><input id="new-youth" placeholder="${t('admin.fullName')}" autocomplete="off" required><input id="new-grp" placeholder="${t('admin.group')}" autocomplete="off" list="grp-list" style="flex:0 1 96px"><input id="new-cat" placeholder="${t('cat.label')}" autocomplete="off" list="cat-list" style="flex:0 1 84px"><button class="primary" type="submit">${t('common.add')}</button></form>
       <div class="tools"><label class="ghost file">${t('admin.importCsv')}<input type="file" id="csv-youth" accept=".csv,text/csv,text/plain"></label><button class="ghost" data-act="ridercsv">${t('admin.exportCsv')}</button></div><div class="note">${t('admin.ridersCsvHelp')}</div>
       ${noCatCol ? `<div class="hint">${t('cat.dbMissing')}</div>` : ''}${lists()}
       <ul class="list">${riders.map(r => `<li class="line"><button class="grow linkrow" data-act="editrider" data-id="${r.id}">${esc(r.name)}<small>${esc([r.grp || t('admin.noGroup'), r.category].filter(Boolean).join(' · '))}</small></button><button data-act="delyouth" data-id="${r.id}">${t('common.remove')}</button></li>`).join('') || `<li class="hint">${t('admin.noRiders')}</li>`}</ul>`
@@ -374,6 +373,46 @@ const V = {
       <ul class="list">${db.coaches.map(c => `<li class="line"><span class="grow">${esc(c.name)}<small>${esc(c.email)} · ${t(c.role === 'admin' ? 'role.admin' : 'role.coach')} · ${t(c.user_id ? 'admin.accountCreated' : 'admin.notYet')}</small></span>${db.me && c.email === db.me.email ? '' : `<button data-act="delcoach" data-id="${esc(c.email)}">${t('common.remove')}</button>`}</li>`).join('')}</ul>`}`;
   }
 };
+
+/* ---------- Live: what each result screen shows (admins). The page screen.html?ecran=<id> follows its row. ---------- */
+const VIEWS = ['general', 'category', 'last', 'rotation', 'message'];
+async function pullScreens() {
+  if (!sb || !authed) return;
+  const { data, error } = await sb.from('screens').select('id,name,session_id,view,options,live,updated_at').order('id');
+  if (error) { noScreens = /42P01|PGRST20[05]/.test(error.code || '') || /screens/.test(error.message || ''); if (isNetErr(error)) setNet(false); return; }
+  noScreens = false; db.screens = data; save('screens');
+}
+const screenUrl = id => new URL('screen.html?ecran=' + encodeURIComponent(id), location.href).href;
+function liveView() {
+  if (noScreens || noLiveCol) return `<div class="hint lock on">${t('live.needDb')}</div>`;
+  const ss = [...db.sessions].sort((a, b) => a.date < b.date ? 1 : -1);
+  const cats = [...new Set(db.riders.map(r => r.category).filter(Boolean))].sort(byNat);
+  const card = sc => { const o = sc.options || {}, id = sc.id, opts = ss.filter(x => !x.archived || x.id === sc.session_id);
+    return `<div class="zcard scr"><div class="zhead"><b class="grow">${esc(sc.name)}<small>${esc(id)}</small></b><span class="tag ${sc.live ? 'onair' : ''}">${t(sc.live ? 'live.onAir' : 'live.offAir')}</span></div>
+    <label class="field">${t('live.session')}<select id="sc-${id}-sid"><option value="">${t('live.noSession')}</option>${opts.map(x => `<option value="${x.id}" ${x.id === sc.session_id ? 'selected' : ''}>${esc(x.name)} · ${fDate(x.date)}${sealed(x) ? ' · ' + t('seal.tag') : ''}</option>`).join('')}</select></label>
+    <div class="zrow"><label class="field">${t('live.view')}<select id="sc-${id}-view">${VIEWS.map(v => `<option value="${v}" ${v === sc.view ? 'selected' : ''}>${t('live.view.' + v)}</option>`).join('')}</select></label>
+    <label class="field">${t('cat.label')}<select id="sc-${id}-cat"><option value="">${t('cat.all')}</option>${[...new Set([...cats, o.category].filter(Boolean))].map(c => `<option value="${esc(c)}" ${c === o.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
+    <div class="zrow"><label class="field">${t('live.rotate')}<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}"></label>
+    <label class="field">${t('live.message')}<input id="sc-${id}-msg" value="${esc(o.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}"></label></div>
+    <div class="tools"><button class="${sc.live ? 'ghost' : 'primary'}" data-act="scrlive" data-id="${id}">${t(sc.live ? 'live.cut' : 'live.publish')}</button>${sc.live ? `<button class="primary" data-act="scrsave" data-id="${id}">${t('live.update')}</button>` : ''}
+      <a class="ghost navlink" href="${esc(screenUrl(id))}" target="_blank" rel="noopener">${t('live.open')}</a><button class="ghost" data-act="scrcopy" data-id="${id}">${t('live.copyLink')}</button>
+      <button class="ghost danger" data-act="scrdel" data-id="${id}">${t(ui.scrDel === id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`; };
+  return `<div class="note">${t('live.help')}</div>
+    ${db.screens.map(card).join('') || `<div class="hint">${t('live.none')}</div>`}
+    <h2>${t('live.addTitle')}</h2><form class="inline" data-form="screen"><input id="ns-id" placeholder="ecran1" pattern="[a-z0-9-]{1,32}" autocomplete="off" required style="flex:0 1 110px" aria-label="${t('live.screenId')}"><input id="ns-name" placeholder="${t('live.screenName')}" autocomplete="off" required><button class="primary" type="submit">${t('common.add')}</button></form>
+    <div class="note">${t('live.addHelp')}</div>`;
+}
+function screenForm(id) {
+  const v = k => { const el = $('sc-' + id + '-' + k); return el ? el.value : ''; };
+  const rot = Math.min(120, Math.max(4, parseInt(v('rot'), 10) || 10)), o = { rotate_s: rot };
+  if (v('cat')) o.category = v('cat'); if (v('msg').trim()) o.message = v('msg').trim();
+  return { session_id: v('sid') || null, view: VIEWS.includes(v('view')) ? v('view') : 'general', options: o };
+}
+async function saveScreen(id, patch, msg) {
+  const { error } = await sb.from('screens').update(patch).eq('id', id);
+  if (error) { toast(isNetErr(error) ? t('toast.retryLater') : t('toast.refused', { msg: error.message })); return; }
+  await pullScreens(); render(); if (msg) toast(msg);
+}
 
 function footer() {
   const langs = SET.languages.filter(c => LANGS[c]);
@@ -387,15 +426,16 @@ const kindOf = s => (s && KINDS.includes(s.kind) ? s.kind : null);
 const kindTag = s => kindOf(s) ? ` <span class="tag kind">${t('kind.' + kindOf(s))}</span>` : '';
 const kindSelect = (id, v) => `<div class="field">${t('kind.label')}<select id="${id}">${KINDS.map(k => `<option value="${k}" ${k === v ? 'selected' : ''}>${t('kind.' + k)}</option>`).join('')}</select></div>`;
 let noKindCol = false;   // database not updated for session types yet (update-1.10.sql)
+let noLiveCol = false, noScreens = false;   // database not updated for locking and screens yet (update-1.12.sql)
 function postsOf(s) {
   const all = { start: t('post.start'), inter: t('post.split'), finish: t('post.finish'), both: t('post.both'), trial: t('post.trial') };
   const keys = { course: ['start', 'inter', 'finish'], circuit: ['both', 'inter'], trial: [] }[kindOf(s)] || ['start', 'inter', 'finish', 'both', 'trial'];
   return keys.map(k => [k, all[k]]);
 }
-const sessRow = s => { const row = { ...s, gpx: null }; if (noKindCol) delete row.kind; if (!row.trial) delete row.trial; return row; };
+const sessRow = s => { const row = { ...s, gpx: null }; if (noKindCol) delete row.kind; if (noLiveCol) { delete row.locked; delete row.mode; } if (!row.trial) delete row.trial; return row; };
 const noRiders = () => `<li class="hint">${t('chrono.noRiders')}<div class="tools"><button class="ghost" data-act="people">${t('chrono.peopleBtn')}</button></div></li>`;
 function chrono(s) {
-  const frozen = locked(s), p = ui.poste, canStart = !frozen && (p === 'start' || p === 'both'), pend = db.pend[s.id] || {};
+  const frozen = locked(s) || sealed(s), p = ui.poste, canStart = !frozen && (p === 'start' || p === 'both'), pend = db.pend[s.id] || {};
   const cp = r => { const a = active(r); return a.splits.length + a.laps.length; }, last = r => { const a = active(r); return Math.max(a.start, ...a.splits, ...a.laps); };
   const running = s.rider_ids.filter(r => active(r)).sort((a, b) => cp(b) - cp(a) || last(a) - last(b));
   let idle = s.rider_ids.filter(r => !active(r));
@@ -426,7 +466,8 @@ function chrono(s) {
     return `<li class="row ${a ? 'run' : ''}"><span class="pos">${pos}</span><div class="who"><b>${esc(rname(r))}</b><small>${sub}</small></div>${time || '<span></span>'}${btn || '<span></span>'}</li>`;
   };
   const order = p === 'start' ? [...idle, ...running] : [...running, ...idle];
-  const lockMsg = frozen ? `<div class="hint lock">${t('lock.banner', { date: fDate(s.date) })} ${t(isAdmin() ? 'lock.adminHint' : 'lock.coachHint')}</div>` : '';
+  const lockMsg = sealed(s) ? `<div class="hint lock on">${t('seal.banner')} ${t(isAdmin() ? 'seal.adminHint' : 'seal.coachHint')}</div>`
+    : frozen ? `<div class="hint lock">${t('lock.banner', { date: fDate(s.date) })} ${t(isAdmin() ? 'lock.adminHint' : 'lock.coachHint')}</div>` : '';
   const wait = !frozen && !canStart && !running.length && s.rider_ids.length ? `<div class="hint">${t('chrono.waitHint')}</div>` : '';
   const n = ui.sel.length, multi = canStart && idle.length ? `<div class="tools"><button class="ghost" data-act="multi">${t(ui.multi ? 'chrono.leaveGroup' : 'chrono.groupStart')}</button>${ui.multi ? `<button class="ghost" data-act="pickall">${t('chrono.selectAll')}</button>` : ''}</div>` : '';
   const bar = ui.multi && canStart ? `<div class="gobar"><button class="act go" data-act="startsel" ${n ? '' : 'disabled'}>${n ? t('chrono.startN', { riders: nRiders(n) }) : t('chrono.selectRiders')}</button></div>` : '';
@@ -436,7 +477,7 @@ function chrono(s) {
 
 function results(s) {
   const ids = [...new Set([...s.rider_ids, ...R.map(r => r.riderId)])].filter(r => (times(r).length || dnfs(r)) && inCat(r)).sort((a, b) => (best(a) ?? 1e15) - (best(b) ?? 1e15)), chips = catChips(s);
-  const ed = canChange(s), lockBar = locked(s) ? (isAdmin() ? `<div class="hint lock ${editing(s) ? 'on' : ''}">${t(editing(s) ? 'lock.editing' : 'lock.frozen')}<div class="tools"><button class="${editing(s) ? 'primary' : 'ghost'}" data-act="editres">${t(editing(s) ? 'lock.stopEdit' : 'lock.edit')}</button>${editing(s) ? `<button class="ghost" data-act="runadd">${t('lock.addRun')}</button>` : ''}</div></div>` : `<div class="hint lock">${t('lock.frozen')}</div>`) : '';
+  const ed = canChange(s), lockBar = sealed(s) ? `<div class="hint lock on">${t('seal.banner')}</div>` : locked(s) ? (isAdmin() ? `<div class="hint lock ${editing(s) ? 'on' : ''}">${t(editing(s) ? 'lock.editing' : 'lock.frozen')}<div class="tools"><button class="${editing(s) ? 'primary' : 'ghost'}" data-act="editres">${t(editing(s) ? 'lock.stopEdit' : 'lock.edit')}</button>${editing(s) ? `<button class="ghost" data-act="runadd">${t('lock.addRun')}</button>` : ''}</div></div>` : `<div class="hint lock">${t('lock.frozen')}</div>`) : '';
   const addBtn = kindOf(s) === 'trial' ? '' : ed && !locked(s) ? `<div class="tools"><button class="ghost" data-act="runadd">${t('lock.addRun')}</button></div>` : '';   // frozen sessions: in the admin bar above
   const tri = trialResults(s);
   if (!ids.length) return `${chips}${lockBar}${tri || `<div class="hint">${t('results.none')}</div>`}${addBtn}`;
@@ -460,7 +501,7 @@ const GATE_PTS = [3, 5, 10], DEF_GATES = [3, 3, 5, 5, 10, 5], DEF_PEN = 5, DEF_T
 const zonesOf = s => (s && s.trial && s.trial.zones) || [];
 const gateCls = p => p >= 10 ? 'g10' : p >= 5 ? 'g5' : 'g3';
 const mmss = ms => { const v = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
-const tpts = d => d.g.reduce((a, [p, ok]) => a + (ok ? p : 0), 0);
+const tpts = CORE.tpts;
 let noTrialCol = false, noDataCol = false;   // database not updated for trial yet (supabase/update-1.9.sql)
 
 function saveTrial(s) {
@@ -468,20 +509,9 @@ function saveTrial(s) {
   if (noTrialCol) toast(t('trial.needDb'));
 }
 // Finished passages of a session, corrections applied
-function trialsOf(sid) {
-  const evs = (db.events[sid] || []), voided = voidedOf(evs);
-  const tr = evs.filter(e => e.type === 'trial' && e.data && !voided.has(e.id)), replaced = new Set(tr.map(e => e.target).filter(Boolean));
-  const first = new Map(tr.map(e => [e.id, e.ts]));   // a corrected passage keeps its place: the time of the original
-  return tr.filter(e => !replaced.has(e.id)).map(e => ({ id: e.id, orig: e.data.o || e.id, riderId: e.rider_id, ts: first.get(e.data.o) || e.ts, ...e.data, pts: tpts(e.data) }))
-    .sort((a, b) => a.ts - b.ts);
-}
-// Ranking: all passages count. Most points, then fewest penalties, then the fastest.
-function trialRank(sid, ids) {
-  const P = trialsOf(sid);
-  return ids.map(r => { const ps = P.filter(x => x.riderId === r);
-    return { r, ps, n: ps.length, pts: ps.reduce((a, x) => a + x.pts, 0), pen: ps.reduce((a, x) => a + x.pen, 0), ms: ps.reduce((a, x) => a + x.ms, 0) }; })
-    .filter(x => x.n).sort((a, b) => b.pts - a.pts || a.pen - b.pen || a.ms - b.ms);
-}
+// Ranking: all passages count. Most points, then fewest penalties, then the fastest (core.js).
+const trialsOf = sid => CORE.trialsOf(db.events[sid] || []);
+const trialRank = (sid, ids) => CORE.trialRank(db.events[sid] || [], ids);
 
 // Passages in progress on this phone: db.live[sid][riderId]
 const liveOf = (sid, r) => (db.live[sid] || {})[r];
@@ -553,6 +583,7 @@ function setupView(s) {
     <label class="field">${t('trial.time')}<input inputmode="decimal" data-z="${z.id}" data-f="time" value="${mmss(z.time)}" placeholder="2:00" ${off ? 'disabled' : ''}></label></div>
     <div class="note">${t('trial.zoneTotal', { gates: z.gates.length, pts: z.gates.reduce((a, b) => a + b, 0) })}</div></div>`;
   return `<h2>${t('setup.session')}</h2><div class="tools"><button class="ghost" data-act="people">${t('chrono.peopleBtn')}</button><button class="ghost" data-act="dup">${t('dup.button')}</button><button class="ghost" data-act="archive">${t(s.archived ? 'chrono.unarchive' : 'chrono.archive')}</button>${isAdmin() ? `<button class="ghost danger" data-act="delsession">${t(ui.confirmDel ? 'sheet.confirmDelete' : 'sheet.deleteSession')}</button>` : ''}</div>
+    ${isAdmin() ? `<h2>${t('seal.title')}</h2><div class="note">${t('seal.help')}</div>${noLiveCol ? `<div class="hint lock on">${t('live.needDb')}</div>` : `<div class="tools"><button class="${sealed(s) ? 'primary' : 'ghost'}" data-act="seal">${t(sealed(s) ? 'seal.unlock' : 'seal.lock')}</button></div>`}` : ''}
     ${kindOf(s) && kindOf(s) !== 'trial' && !zones.length ? '' : `<h2>${t('trial.title')}</h2><div class="note">${t('trial.setupHelp')}</div>${warn}${zones.map(zone).join('')}
     <div class="tools"><button class="ghost" data-act="zadd" ${off ? 'disabled' : ''}>${t('trial.zoneAdd')}</button></div>`}`;
 }
@@ -1715,7 +1746,18 @@ function initUpdates() {
 const A = {
   home() { ui.view = 'home'; ui.editSid = null; ui.place = null; ui.sheet = null; ui.multi = false; ui.sel = []; ui.sid = null; subscribeSession(null); if (wake) { try { wake.release(); } catch (e) {} wake = null; } },
   open(d) { ui.view = 'session'; ui.sid = d.id; ui.tab = 'chrono'; ui.multi = false; ui.sel = []; subscribeSession(d.id); pullEvents(d.id); keepAwake(); },
-  admin() { ui.view = 'admin'; pullCoaches().then(() => render(true)); }, atab(d) { ui.adminTab = d.id; },
+  admin() { ui.view = 'admin'; pullCoaches().then(() => render(true)); if (ui.adminTab === 'live') pullScreens().then(() => render(true)); },
+  atab(d) { ui.adminTab = d.id; ui.scrDel = null; if (d.id === 'live') pullScreens().then(() => render(true)); },
+  // Live: publish a session on a screen, update what it shows, or cut it (the screen then shows the club logo)
+  scrlive(d) { const sc = db.screens.find(x => x.id === d.id); if (!sc) return; const f = screenForm(d.id);
+    if (!sc.live && !f.session_id && f.view !== 'message') { toast(t('live.pickSession')); return; }
+    return saveScreen(d.id, sc.live ? { live: false } : { ...f, live: true }, t(sc.live ? 'live.cutDone' : 'live.published', { name: sc.name })); },
+  scrsave(d) { const sc = db.screens.find(x => x.id === d.id); if (!sc) return; return saveScreen(d.id, screenForm(d.id), t('live.updated', { name: sc.name })); },
+  scrcopy(d) { const u = screenUrl(d.id); try { navigator.clipboard.writeText(u).then(() => toast(t('live.linkCopied')), () => toast(u, null, 10000)); } catch (e) { toast(u, null, 10000); } },
+  scrdel(d) { if (ui.scrDel !== d.id) { ui.scrDel = d.id; return; } ui.scrDel = null;   // second tap: delete
+    return sb.from('screens').delete().eq('id', d.id).then(async ({ error }) => { if (error) toast(isNetErr(error) ? t('toast.retryLater') : t('toast.refused', { msg: error.message })); await pullScreens(); render(); }); },
+  // Competition lock (admins): the database then refuses every new tap in this session
+  seal() { const s = cur(); if (!s || !isAdmin() || noLiveCol) return; s.locked = !sealed(s); save('sessions'); queue({ k: 'upd', t: 'sessions', id: s.id, patch: { locked: s.locked } }); toast(t(s.locked ? 'seal.locked' : 'seal.unlocked')); },
   lmode(d) { ui.loginMode = d.id; },
   async logout() {
     if (db.outbox.length) { toast(t('toast.waitSync', { n: db.outbox.length })); return; }
@@ -1846,6 +1888,13 @@ const F = {
   youth() { const n = $('new-youth').value.trim(), g = $('new-grp').value.trim(), c = $('new-cat').value.trim(); if (!n) return; if (db.riders.some(r => r.active !== false && r.name.toLowerCase() === n.toLowerCase())) { toast(t('toast.riderExists', { name: n })); return; } addRider(n, g, c); render(); $('new-youth').focus(); },
   rider() { const r = db.riders.find(x => x.id === ui.edit); if (!r) return; const p = { name: $('r-name').value.trim() || r.name, grp: $('r-grp').value.trim() }, c = $('r-cat').value.trim();
     if (c || r.category) p.category = c; Object.assign(r, p); save('riders'); queue({ k: 'upd', t: 'riders', id: r.id, patch: p }); ui.sheet = null; render(); toast(t('toast.riderSaved', { name: r.name })); },
+  async screen() {
+    const id = $('ns-id').value.trim().toLowerCase(), name = $('ns-name').value.trim();
+    if (!/^[a-z0-9-]{1,32}$/.test(id)) { toast(t('live.badId')); return; } if (!name) return;
+    const { error } = await sb.from('screens').insert({ id, name });
+    if (error) { toast(isNetErr(error) ? t('toast.retryLater') : /duplicate/i.test(error.message) ? t('live.exists') : t('toast.refused', { msg: error.message })); return; }
+    await pullScreens(); render(); toast(t('live.added', { name }));
+  },
   async coach() {
     const row = { name: $('c-name').value.trim(), email: $('c-mail').value.trim().toLowerCase(), role: $('c-role').value }; if (!row.name || !row.email) return;
     const { error } = await sb.from('allowed_users').insert(row);

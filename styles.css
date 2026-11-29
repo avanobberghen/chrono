@@ -259,3 +259,8 @@ h2{font:700 12px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;
 .atable.hm td.hc span.lt{color:#fff}.atable.hm td.na{color:var(--muted)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:middle}.dot.g3{background:#2E9B4F}.dot.g5{background:#2F74D0}.dot.g10{background:#D43A2F}
 .atable.hm td:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
+/* 1.12: competition lock and Live screens */
+.tag.seal{background:var(--stop);color:var(--act-ink);border-color:var(--stop)}
+.tag.onair{background:var(--go);color:var(--act-ink);border-color:var(--go)}
+.zcard.scr .zhead b{font-size:17px}.zcard.scr .zhead b small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.zcard.scr .tools{flex-wrap:wrap}

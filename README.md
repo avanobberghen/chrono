@@ -19,6 +19,8 @@ One coach stands at the start, others at split points or at the finish. A start 
 - Analysis: every run on one time axis, gap to the session best, progress during the session, sectors with the ideal time, laps, speeds.
 - Offline: taps are stored on the phone and synced later; phone clocks are aligned on the server clock.
 - GPS tracks (`.gpx` or `.fit`, also `.gz`) after the session: the start, split and finish points are found on one rider's track, the course is measured, and other riders' tracks are cut into runs automatically.
+- Result screens (TV, projector, Raspberry Pi) driven from **Admin > Live**: overall ranking, one category, every category in turn, latest finishes or a message, updated in real time. See "Result screens".
+- Competition lock: an admin locks a session and the database then refuses every tap from the phones. See "Locking a session".
 - Installable on the home screen, several languages, your own name, logo and colours.
 
 ## How it is built
@@ -41,6 +43,8 @@ Riders' names and times are stored only in Supabase and are visible only to sign
 | `version.js` | App version: increase it after changing code (see "Updating") |
 | `lang/*.js` | Translations, one file per language |
 | `index.html`, `app.js`, `styles.css` | The app |
+| `core.js` | Times and rankings, shared by the app and the result screen |
+| `screen.html`, `screen.js` | The result screen for a TV or a Raspberry Pi |
 | `sw.js`, `manifest.webmanifest` | Offline use, updates and home-screen install |
 | `supabase/schema.sql` | Database set-up, run once in Supabase |
 | `supabase/update-*.sql` | Database updates for installations made with an earlier version |
@@ -155,6 +159,77 @@ On the day of the session, any coach can correct the results in the **Results** 
 Afterwards, an **admin** can still correct them: in the **Results** tab, tap **Edit** to get the same buttons. Corrections are recorded like any tap, so they reach the other phones and can be undone. Tap **Finish corrections** when done; leaving the session also ends the mode.
 
 The rule is applied by the app (coaches' phones refuse), not by the database. Times tapped on the day of the session but sent later because of a weak network are still accepted. An admin can change a session's date; coaches cannot once it is frozen.
+
+## Locking a session (competition)
+
+In the session's **Setup** tab, an admin can **Lock the session**. From then on the database itself refuses every new tap and every change to the session, from every phone, until an admin unlocks it. Use it during a competition, when the official results come from the paper sheets and Excel, so that nobody can change them from a phone (by mistake or on purpose).
+
+- A locked session shows a red **Locked** tag; its Timing tab has no buttons and its results cannot be edited.
+- Phones see the lock within a second or two. A tap made offline just before the lock is refused when the phone reconnects: the coach is told, and the tap is kept in the list of refused changes instead of blocking the other ones.
+- Locking needs `supabase/update-1.12.sql` (see "Database updates").
+
+## Result screens
+
+A result screen is a page, `screen.html`, that shows a ranking in large type on a TV, a projector or a Raspberry Pi. What it shows is chosen in the app, in **Admin > Live**, and changes on the screen within a second or two.
+
+### Set up a screen (once)
+
+1. Run `supabase/update-1.12.sql` (see "Database updates").
+2. Create an account for the screen, with the role `screen`: add its address to the allow-list in the Supabase SQL editor, then create the account in **Supabase > Authentication > Add user** (tick **Auto Confirm User**), as explained at the end of `update-1.12.sql`. Use an address that is not a coach's: an address has one role only. A screen account can only read the session on air; it cannot change anything.
+3. In the app, **Admin > Live**, add a screen, e.g. identifier `ecran1`, name `TV at the bar`.
+4. On the device of the screen, open `https://<your address>/screen.html?ecran=ecran1` and sign in with the screen account. This is needed once: the device stays signed in.
+
+### Choose what it shows
+
+In **Admin > Live**, for each screen: the session, the display, and **Put on air**. **Update** applies a change; **Cut the screen** shows the club logo.
+
+| Display | Shows |
+|---|---|
+| Overall ranking | Every rider of the session: best time (timed sessions) or points, penalties and time (trial) |
+| One category | The same, for the category chosen |
+| Every category, in turn | One category after the other, every *Page change* seconds |
+| Latest finishes | The last finished runs (or trial passages), newest first |
+| Message only | The message, in very large type (e.g. lunch break) |
+
+The optional **Message** is also shown as a banner above the ranking. Long rankings are split into pages of 11 rows that change every *Page change* seconds. A result less than 20 seconds old is highlighted.
+
+If the competition PC has published an official ranking for the session (table `published_results`, see below), the screen shows it instead of the ranking computed from the taps, with the words "official ranking" at the bottom.
+
+Signing in to the app with a screen account opens the result screen directly. `screen.html?logout` signs the screen out.
+
+### Three ways to put it on a TV
+
+- **HDMI cable from a computer**: open the screen page in a browser, full screen (F11, or double-click the page). The most reliable at a competition, and it also works without internet with the local mode below.
+- **Chromecast**: open the screen page in Chrome on a computer and cast the tab. Practical at training; it needs a Wi-Fi network for the computer and the Chromecast.
+- **Raspberry Pi in kiosk mode**: the Pi opens the screen page by itself when it starts. Raspberry Pi OS (with desktop), connected to Wi-Fi. Sign in once with a keyboard and a mouse, then add this line to `~/.config/labwc/autostart` (Raspberry Pi OS Bookworm; the browser command is `chromium` on the newest versions):
+
+  ```
+  chromium-browser --kiosk --noerrdialogs https://<your address>/screen.html?ecran=ecran1
+  ```
+
+  Do not use a private (incognito) window: the screen would have to sign in again at every start.
+
+  The page keeps the display awake, hides the mouse pointer and, if the network drops, keeps showing the last ranking with a red dot in the corner.
+
+### Local mode (no internet)
+
+`screen.html?source=local` does not use Supabase at all: it reads a file `live.json` next to the page every 3 seconds. The competition PC serves a copy of the app's files with this file (e.g. `python -m http.server 8000` in that folder) and a computer or a Raspberry Pi on the same Wi-Fi opens `http://<PC address>:8000/screen.html?source=local`. Another file name: `&file=results.json`.
+
+`live.json`, and the `payload` of the table `published_results`, use this format:
+
+```json
+{
+  "title": "Club trial - official ranking",
+  "updated": 1764400000000,
+  "screen": { "view": "rotation", "category": "U13", "rotate_s": 10, "message": "Prize-giving at 4 pm" },
+  "tables": [
+    { "name": "U13", "columns": ["#", "Bib", "Name", "Club", "Points", "Pen."],
+      "rows": [[1, 12, "Léo Martin", "CBC", 48, 2], [2, 7, "Emma Bernard", "VC Mulhouse", 45, 3]] }
+  ]
+}
+```
+
+`screen` is read in local mode only (in the cloud, **Admin > Live** decides). `view` is `general`, `category`, `rotation` or `message`. Columns whose cells are all numbers or times are aligned right; the first text column (the name) takes the free width.
 
 ## Abandons (DNF)
 
