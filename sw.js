@@ -7,7 +7,7 @@ const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0';
 const S = self.CHRONO_SETTINGS || {};
 // Every file of the app and of the result screen (tests/unit/files.test.js checks that none is missing).
 const OWN = ['./', 'index.html', 'styles.css', 'version.js', 'config.js', 'settings.js', 'manifest.webmanifest', 'core.js',
-  'js/base.js', 'js/log.js', 'js/sync.js', 'js/views.js', 'js/shell.js', 'js/trial.js', 'js/gps.js', 'js/pdf.js', 'js/analysis.js', 'js/ui.js', 'js/actions.js', 'js/boot.js',
+  'js/base.js', 'js/log.js', 'js/sync.js', 'js/views.js', 'js/layouts.js', 'js/shell.js', 'js/trial.js', 'js/gps.js', 'js/pdf.js', 'js/analysis.js', 'js/ui.js', 'js/actions.js', 'js/boot.js',
   'screen.html', 'screen.js',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']
   .concat(S.logo ? [S.logo] : [], (S.languages || []).map(c => 'lang/' + c + '.js'));

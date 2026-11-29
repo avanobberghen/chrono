@@ -44,6 +44,12 @@ function emit(type, riderId, ts, target, data) {
   return ev;
 }
 let noCatCol = false;              // true when the riders table has no category column yet
+let noGenderCol = false;           // true when it has no gender column yet (update-1.15.sql)
+/** Gender as stored ('F', 'M' or ''), from what people type: F, M, fille, garçon, girl, boy, femme, homme… @param {string} v */
+const toGender = v => { const x = String(v || '').trim().toLowerCase(); return /^(f|fille|femme|girl|woman|w)\b/.test(x) ? 'F' : /^(m|g|h|garçon|garcon|homme|boy|man)\b/.test(x) ? 'M' : ''; };
+/** @param {string} g */
+const genderName = g => g === 'F' || g === 'M' ? t('gender.' + g) : '';
+const genderSelect = (id, v) => `<select id="${id}" aria-label="${t('gender.label')}">${['', 'F', 'M'].map(g => `<option value="${g}" ${g === (v || '') ? 'selected' : ''}>${g ? t('gender.' + g) : t('gender.none')}</option>`).join('')}</select>`;
 const fresh = new Map();           // rows changed a moment ago: keep the local version for one minute
 /** Queues a change for the server (insert, update or delete) and tries to send it. @param {OutboxOp} op */
 function queue(op) { fresh.set(op.k === 'ins' ? op.row.id : op.id, Date.now()); db.outbox.push(op); save('outbox'); push(); }

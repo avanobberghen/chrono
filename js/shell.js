@@ -34,7 +34,7 @@ function profMenu(withAdmin) {
   const go = (id, ico, label) => `<button class="pline" role="menuitem" data-act="go" data-id="${id}">${icon(ico)}${label}</button>`;
   return `<div class="pmenu" role="menu">
       <div class="phead"><b>${esc(me.name)}</b><small>${esc(me.email)} · ${t(me.role === 'admin' ? 'role.admin' : 'role.coach')}</small></div>
-      ${withAdmin && isAdmin() ? `<div class="pgroup">${t('side.admin')}</div>${go('youth', 'riders', t('side.riders'))}${go('coach', 'coaches', t('side.coaches'))}${go('live', 'live', t('side.live'))}<div class="psep"></div>` : ''}
+      ${withAdmin && isAdmin() ? `<div class="pgroup">${t('side.admin')}</div>${go('youth', 'riders', t('side.riders'))}${go('coach', 'coaches', t('side.coaches'))}${go('live', 'live', t('side.screens'))}${go('layouts', 'live', t('side.layouts'))}<div class="psep"></div>` : ''}
       ${langs.length > 1 ? `<label class="pline">${t('footer.language')}<select id="lang-pick">${langs.map(k => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${esc(LANGS[k]._name || k)}</option>`).join('')}</select></label>` : ''}
       <button class="pline" role="menuitem" data-act="checkupdate">${icon('refresh')}${t('footer.checkUpdate')}</button>
       ${VERSION ? `<div class="pline muted">${t('footer.version', { v: esc(VERSION) })}</div>` : ''}
@@ -61,7 +61,9 @@ function shell(page) {
       ${isAdmin() ? `<div class="navh">${t('side.admin')}</div>
       ${item('go', 'youth', 'riders', t('side.riders'), on('admin', 'youth'), `<em>${db.riders.filter(r => r.active !== false).length}</em>`)}
       ${item('go', 'coach', 'coaches', t('side.coaches'), on('admin', 'coach'), `<em>${db.coaches.length || ''}</em>`)}
-      ${item('go', 'live', 'live', t('side.live'), on('admin', 'live'), onAir ? `<em class="onair">${onAir}</em>` : '')}` : ''}
+      ${item('go', 'live', 'live', t('side.live'), '', onAir ? `<em class="onair">${onAir}</em>` : '')}
+      <button class="nav sub${on('admin', 'live')}" data-act="go" data-id="live"><span>${t('side.screens')}</span></button>
+      <button class="nav sub${on('admin', 'layouts')}" data-act="go" data-id="layouts"><span>${t('side.layouts')}</span></button>` : ''}
     </nav>
     <div class="sfoot"><button class="net ${c}" data-net data-act="sync"><i></i>${esc(lab)}</button>
       <div class="pwrap">${menu}<button class="prof" data-act="prof" aria-haspopup="menu" aria-expanded="${!!ui.prof}"><span class="ava">${esc(initials(me.name))}</span><span class="pwho"><b>${esc(me.name)}</b><small>${t(me.role === 'admin' ? 'role.admin' : 'role.coach')}</small></span>${icon('chevron')}</button></div></div>

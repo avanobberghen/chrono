@@ -52,14 +52,14 @@ const V = {
   },
   admin() {
     const y = ui.adminTab === 'youth', lv = ui.adminTab === 'live', riders = db.riders.filter(r => r.active !== false).sort((a, b) => a.name.localeCompare(b.name, LOC));
-    const W = usesShell(), sub = { youth: 'side.riders', coach: 'side.coaches', live: 'side.live' }[ui.adminTab] || 'admin.title';
-    return `${W ? `<header class="page"><h1>${t(sub)}${ui.adminTab === 'live' ? '' : `<small>${t('admin.subtitle')}</small>`}</h1></header>` : `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button><span style="flex:1"></span>${profTop()}</header>
+    const W = usesShell(), sub = { youth: 'side.riders', coach: 'side.coaches', live: 'side.screens', layouts: 'side.layouts' }[ui.adminTab] || 'admin.title', lay = ui.adminTab === 'layouts';
+    return `${W ? `<header class="page"><h1>${t(sub)}${ui.adminTab === 'live' || lay ? '' : `<small>${t('admin.subtitle')}</small>`}</h1></header>` : `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button><span style="flex:1"></span>${profTop()}</header>
     <header class="bar" style="padding-top:0"><h1>${t('admin.title')}<small>${t('admin.subtitle')}</small></h1></header>`}
-    <div class="tabs ${W ? 'hidden' : ''}" role="tablist"><button role="tab" aria-selected="${y}" data-act="atab" data-id="youth">${t('admin.ridersTab', { n: riders.length })}</button><button role="tab" aria-selected="${ui.adminTab === 'coach'}" data-act="atab" data-id="coach">${t('admin.coachesTab', { n: db.coaches.length })}</button><button role="tab" aria-selected="${lv}" data-act="atab" data-id="live">${t('live.tab')}</button></div>
-    ${lv ? liveView() : y ? `<form class="inline" data-form="youth"><input id="new-youth" placeholder="${t('admin.fullName')}" autocomplete="off" required><input id="new-grp" placeholder="${t('admin.group')}" autocomplete="off" list="grp-list" style="flex:0 1 96px"><input id="new-cat" placeholder="${t('cat.label')}" autocomplete="off" list="cat-list" style="flex:0 1 84px"><button class="primary" type="submit">${t('common.add')}</button></form>
+    <div class="tabs ${W ? 'hidden' : ''}" role="tablist"><button role="tab" aria-selected="${y}" data-act="atab" data-id="youth">${t('admin.ridersTab', { n: riders.length })}</button><button role="tab" aria-selected="${ui.adminTab === 'coach'}" data-act="atab" data-id="coach">${t('admin.coachesTab', { n: db.coaches.length })}</button><button role="tab" aria-selected="${lv}" data-act="atab" data-id="live">${t('side.screens')}</button><button role="tab" aria-selected="${lay}" data-act="atab" data-id="layouts">${t('side.layouts')}</button></div>
+    ${lay ? layoutsView() : lv ? liveView() : y ? `<form class="inline" data-form="youth"><input id="new-youth" placeholder="${t('admin.fullName')}" autocomplete="off" required><input id="new-grp" placeholder="${t('admin.group')}" autocomplete="off" list="grp-list" style="flex:0 1 96px"><input id="new-cat" placeholder="${t('cat.label')}" autocomplete="off" list="cat-list" style="flex:0 1 84px">${genderSelect('new-gen', L.get('gen', ''))}<button class="primary" type="submit">${t('common.add')}</button></form>
       <div class="tools"><label class="ghost file">${t('admin.importCsv')}<input type="file" id="csv-youth" accept=".csv,text/csv,text/plain"></label><button class="ghost" data-act="ridercsv">${t('admin.exportCsv')}</button></div><div class="note">${t('admin.ridersCsvHelp')}</div>
-      ${noCatCol ? `<div class="hint">${t('cat.dbMissing')}</div>` : ''}${lists()}
-      <ul class="list">${riders.map(r => `<li class="line"><button class="grow linkrow" data-act="editrider" data-id="${r.id}">${esc(r.name)}<small>${esc([r.grp || t('admin.noGroup'), r.category].filter(Boolean).join(' · '))}</small></button><button data-act="delyouth" data-id="${r.id}">${t('common.remove')}</button></li>`).join('') || `<li class="hint">${t('admin.noRiders')}</li>`}</ul>`
+      ${noCatCol ? `<div class="hint">${t('cat.dbMissing')}</div>` : noGenderCol ? `<div class="hint">${t('gender.needDb')}</div>` : ''}${lists()}
+      <ul class="list">${riders.map(r => `<li class="line"><button class="grow linkrow" data-act="editrider" data-id="${r.id}">${esc(r.name)}<small>${esc([r.grp || t('admin.noGroup'), r.category, genderName(r.gender)].filter(Boolean).join(' · '))}</small></button><button data-act="delyouth" data-id="${r.id}">${t('common.remove')}</button></li>`).join('') || `<li class="hint">${t('admin.noRiders')}</li>`}</ul>`
     : `<form class="stack" data-form="coach"><div class="field">${t('admin.name')}<input id="c-name" autocomplete="off" required></div><div class="field">${t('login.email')}<input id="c-mail" type="email" autocomplete="off" required></div>
       <div class="field">${t('admin.role')}<select id="c-role"><option value="coach">${t('role.coach')}</option><option value="admin">${t('role.admin')}</option></select></div><button class="primary" type="submit">${t('admin.addCoach')}</button></form>
       <div class="tools"><label class="ghost file">${t('admin.importCsv')}<input type="file" id="csv-coach" accept=".csv,text/csv,text/plain"></label></div><div class="note">${t('admin.coachesCsvHelp')}</div>
@@ -71,7 +71,8 @@ const V = {
 const VIEWS = ['general', 'category', 'last', 'rotation', 'message'];
 async function pullScreens() {
   if (!sb || !authed) return;
-  const { data, error } = await sb.from('screens').select('id,name,session_id,view,options,live,updated_at').order('id');
+  const { data, error } = await sb.from('screens').select('id,name,session_id,view,options,live,updated_at' + (noLayouts ? '' : ',orientation,layout_id')).order('id');
+  if (error && error.code === '42703' && !noLayouts) { noLayouts = true; return pullScreens(); }   // update-1.15.sql not run yet
   if (error) { noScreens = /42P01|PGRST20[05]/.test(error.code || '') || /screens/.test(error.message || ''); if (isNetErr(error)) setNet(false); return; }
   noScreens = false; db.screens = data; save('screens');
 }
@@ -82,8 +83,10 @@ function liveView() {
   const cats = [...new Set(db.riders.map(r => r.category).filter(Boolean))].sort(byNat);
   const card = sc => { const o = sc.options || {}, id = sc.id, opts = ss.filter(x => !x.archived || x.id === sc.session_id);
     return `<div class="zcard scr"><div class="zhead"><b class="grow">${esc(sc.name)}<small>${esc(id)}</small></b><span class="tag ${sc.live ? 'onair' : ''}">${t(sc.live ? 'live.onAir' : 'live.offAir')}</span></div>
+    <div class="zrow"><label class="field">${t('lay.orientation')}<select id="sc-${id}-ori">${['landscape', 'portrait'].map(x => `<option value="${x}" ${(sc.orientation || 'landscape') === x ? 'selected' : ''}>${t('lay.o.' + x)}</option>`).join('')}</select></label>
+    <label class="field">${t('lay.layout')}<select id="sc-${id}-lay"><option value="">${t('lay.noLayout')}</option>${db.layouts.map(L => `<option value="${L.id}" ${L.id === sc.layout_id ? 'selected' : ''}>${esc(L.name)} · ${t('lay.o.' + L.orientation)}${L.kind ? ' · ' + t('kind.' + L.kind) : ''}</option>`).join('')}</select></label></div>
     <label class="field">${t('live.session')}<select id="sc-${id}-sid"><option value="">${t('live.noSession')}</option>${opts.map(x => `<option value="${x.id}" ${x.id === sc.session_id ? 'selected' : ''}>${esc(x.name)} · ${fDate(x.date)}${sealed(x) ? ' · ' + t('seal.tag') : ''}</option>`).join('')}</select></label>
-    <div class="zrow"><label class="field">${t('live.view')}<select id="sc-${id}-view">${VIEWS.map(v => `<option value="${v}" ${v === sc.view ? 'selected' : ''}>${t('live.view.' + v)}</option>`).join('')}</select></label>
+    <div class="zrow"><label class="field">${t('live.viewNoLayout')}<select id="sc-${id}-view">${VIEWS.map(v => `<option value="${v}" ${v === sc.view ? 'selected' : ''}>${t('live.view.' + v)}</option>`).join('')}</select></label>
     <label class="field">${t('cat.label')}<select id="sc-${id}-cat"><option value="">${t('cat.all')}</option>${[...new Set([...cats, o.category].filter(Boolean))].map(c => `<option value="${esc(c)}" ${c === o.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
     <div class="zrow"><label class="field">${t('live.rotate')}<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}"></label>
     <label class="field">${t('live.message')}<input id="sc-${id}-msg" value="${esc(o.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}"></label></div>
@@ -92,17 +95,27 @@ function liveView() {
       <button class="ghost danger" data-act="scrdel" data-id="${id}">${t(ui.scrDel === id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`; };
   return `<div class="note">${t('live.help')}</div>
     <div class="scrs">${db.screens.map(card).join('') || `<div class="hint">${t('live.none')}</div>`}</div>
-    <h2>${t('live.addTitle')}</h2><form class="inline" data-form="screen"><input id="ns-id" placeholder="ecran1" pattern="[a-z0-9-]{1,32}" autocomplete="off" required style="flex:0 1 110px" aria-label="${t('live.screenId')}"><input id="ns-name" placeholder="${t('live.screenName')}" autocomplete="off" required><button class="primary" type="submit">${t('common.add')}</button></form>
+    <h2>${t('live.addTitle')}</h2><form class="inline" data-form="screen"><input id="ns-id" placeholder="ecran1" pattern="[a-z0-9-]{1,32}" autocomplete="off" required style="flex:0 1 110px" aria-label="${t('live.screenId')}"><input id="ns-name" placeholder="${t('live.screenName')}" autocomplete="off" required>${noLayouts ? '' : `<select id="ns-ori" aria-label="${t('lay.orientation')}" style="flex:0 1 130px">${['landscape', 'portrait'].map(x => `<option value="${x}">${t('lay.o.' + x)}</option>`).join('')}</select>`}<button class="primary" type="submit">${t('common.add')}</button></form>
     <div class="note">${t('live.addHelp')}</div>`;
 }
-/** What the Live card of a screen says. @param {string} id @returns {Partial<Screen>} */
+/** What the Live card of a screen says. @param {string} id @returns {Partial<ScreenRow>} */
 function screenForm(id) {
   const v = k => { const el = $('sc-' + id + '-' + k); return el ? el.value : ''; };
   const rot = Math.min(120, Math.max(4, parseInt(v('rot'), 10) || 10)), o = { rotate_s: rot };
   if (v('cat')) o.category = v('cat'); if (v('msg').trim()) o.message = v('msg').trim();
-  return { session_id: v('sid') || null, view: VIEWS.includes(v('view')) ? v('view') : 'general', options: o };
+  const f = { session_id: v('sid') || null, view: VIEWS.includes(v('view')) ? v('view') : 'general', options: o };
+  if (!noLayouts && $('sc-' + id + '-ori')) { f.orientation = v('ori') === 'portrait' ? 'portrait' : 'landscape'; f.layout_id = v('lay') || null; }
+  return f;
 }
-/** @param {string} id @param {Partial<Screen>} patch @param {string} [msg] */
+/** Why this screen setting cannot be used, or '' (layout made for another orientation or another type of session). @param {Partial<ScreenRow>} f */
+function screenProblem(f) {
+  const L = f.layout_id && db.layouts.find(x => x.id === f.layout_id); if (!L) return '';
+  if (L.orientation !== f.orientation) return t('lay.wrongOrientation', { name: L.name, o: t('lay.o.' + L.orientation) });
+  const s = f.session_id && db.sessions.find(x => x.id === f.session_id);
+  if (s && L.kind && kindOf(s) && kindOf(s) !== L.kind) return t('lay.wrongKind', { name: L.name, kind: t('kind.' + L.kind) });
+  return '';
+}
+/** @param {string} id @param {Partial<ScreenRow>} patch @param {string} [msg] */
 async function saveScreen(id, patch, msg) {
   const { error } = await sb.from('screens').update(patch).eq('id', id);
   if (error) { toast(isNetErr(error) ? t('toast.retryLater') : t('toast.refused', { msg: error.message })); return; }

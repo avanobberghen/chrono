@@ -66,10 +66,13 @@ async function pull() {
   if (!sb || !authed) return;
   try {
     const [r, s] = await Promise.all([
-      sb.from('riders').select(noCatCol ? 'id,name,grp,active' : 'id,name,grp,active,category').order('name'),
+      sb.from('riders').select('id,name,grp,active' + (noCatCol ? '' : ',category') + (noGenderCol ? '' : ',gender')).order('name'),
       sb.from('sessions').select('id,name,date,archived,rider_ids' + (noTrialCol ? '' : ',trial') + (noKindCol ? '' : ',kind') + (noLiveCol ? '' : ',locked,mode')).order('date', { ascending: false })
     ]);
-    if (r.error && r.error.code === '42703' && !noCatCol) { noCatCol = true; return pull(); }
+    if (r.error && r.error.code === '42703') {   // columns added by update-1.4.sql (category) and update-1.15.sql (gender) not there yet
+      if (/gender/.test(r.error.message) && !noGenderCol) { noGenderCol = true; return pull(); }
+      if (!noCatCol) { noCatCol = true; return pull(); }
+    }
     if (s.error && s.error.code === '42703') {   // columns added by update-1.9.sql (trial) and update-1.10.sql (kind) not there yet
       if (/locked|mode/.test(s.error.message) && !noLiveCol) { noLiveCol = true; return pull(); }   // update-1.12.sql not run yet
       if (/kind/.test(s.error.message) && !noKindCol) { noKindCol = true; return pull(); }
@@ -83,7 +86,7 @@ async function pull() {
     save('riders', 'sessions');
     if (ui.view === 'session' && !cur()) { ui.view = 'home'; toast(t('toast.sessionGone')); }
     if (ui.view === 'session') await pullEvents(ui.sid);
-    if (isAdmin()) { await pullCoaches(); await pullScreens(); }   // screens: also for the side menu (computer layout)
+    if (isAdmin()) { await pullCoaches(); await pullScreens(); await pullLayouts(); }   // screens: also for the side menu (computer layout)
     render(true);
   } catch (e) { setNet(false); }
 }

@@ -10,13 +10,13 @@ const A = {
   admin() { ui.view = 'admin'; pullCoaches().then(() => render(true)); if (ui.adminTab === 'live') pullScreens().then(() => render(true)); },
   // Computer layout: profile menu and side menu
   prof() { ui.prof = !ui.prof; },
-  go(d) { if (d.id === 'home') { A.home(); return; } ui.view = 'admin'; ui.sid = null; subscribeSession(null); A.atab(d); if (d.id !== 'live') pullCoaches().then(() => render(true)); },
-  atab(d) { ui.adminTab = d.id; ui.scrDel = null; if (d.id === 'live') pullScreens().then(() => render(true)); },
+  go(d) { if (d.id === 'home') { A.home(); return; } ui.view = 'admin'; ui.sid = null; subscribeSession(null); A.atab(d); if (d.id === 'youth' || d.id === 'coach') pullCoaches().then(() => render(true)); },
+  atab(d) { ui.adminTab = d.id; ui.scrDel = null; ui.layDel = null; if (d.id !== 'layouts') ui.lay = null; if (d.id === 'live' || d.id === 'layouts') Promise.all([pullScreens(), pullLayouts()]).then(() => render(true)); },
   // Live: publish a session on a screen, update what it shows, or cut it (the screen then shows the club logo)
-  scrlive(d) { const sc = db.screens.find(x => x.id === d.id); if (!sc) return; const f = screenForm(d.id);
+  scrlive(d) { const sc = db.screens.find(x => x.id === d.id); if (!sc) return; const f = screenForm(d.id), bad = screenProblem(f); if (!sc.live && bad) { toast(bad, null, 8000); return Promise.resolve(); }   // no redraw: the card keeps what was chosen
     if (!sc.live && !f.session_id && f.view !== 'message') { toast(t('live.pickSession')); return; }
     return saveScreen(d.id, sc.live ? { live: false } : { ...f, live: true }, t(sc.live ? 'live.cutDone' : 'live.published', { name: sc.name })); },
-  scrsave(d) { const sc = db.screens.find(x => x.id === d.id); if (!sc) return; return saveScreen(d.id, screenForm(d.id), t('live.updated', { name: sc.name })); },
+  scrsave(d) { const sc = db.screens.find(x => x.id === d.id); if (!sc) return; const bad = screenProblem(screenForm(d.id)); if (bad) { toast(bad, null, 8000); return Promise.resolve(); } return saveScreen(d.id, screenForm(d.id), t('live.updated', { name: sc.name })); },
   scrcopy(d) { const u = screenUrl(d.id); try { navigator.clipboard.writeText(u).then(() => toast(t('live.linkCopied')), () => toast(u, null, 10000)); } catch (e) { toast(u, null, 10000); } },
   scrdel(d) { if (ui.scrDel !== d.id) { ui.scrDel = d.id; return; } ui.scrDel = null;   // second tap: delete
     return sb.from('screens').delete().eq('id', d.id).then(async ({ error }) => { if (error) toast(isNetErr(error) ? t('toast.retryLater') : t('toast.refused', { msg: error.message })); await pullScreens(); render(); }); },
@@ -114,7 +114,7 @@ const A = {
 
 /* forms */
 // "1:23.45", "83.45" or "1:23,45" → milliseconds
-Object.assign(A, TA);
+Object.assign(A, TA, LA);
 const parseTime = v => { const m = String(v).trim().replace(',', '.').match(/^(?:(\d+):)?(\d+(?:\.\d*)?)$/); if (!m) return null; const ms = Math.round(((+m[1] || 0) * 60 + +m[2]) * 1000); return ms > 0 ? ms : null; };
 // Closing event of a run (finish or abandon), to be cancelled when the run is corrected
 const closing = x => (db.events[ui.sid] || []).find(e => x.evs.includes(e.id) && e.type === 'finish');
@@ -149,13 +149,13 @@ const F = {
   dup() { const src = cur(); if (!src) return; const s = { id: uuid(), name: $('d-name').value.trim() || src.name, date: $('d-date').value || today(), archived: false, rider_ids: [...src.rider_ids] }; if (kindOf(src)) s.kind = src.kind; if (zonesOf(src).length) s.trial = JSON.parse(JSON.stringify(src.trial));
     db.sessions.push(s); save('sessions'); queue({ k: 'ins', t: 'sessions', row: sessRow(s) }); ui.sheet = null; A.open({ id: s.id }); render(); toast(t('dup.done', { name: s.name })); },
   new() { const s = { id: uuid(), name: $('n-name').value.trim() || t('sheet.untitled'), date: $('n-date').value || today(), archived: false, rider_ids: [], kind: $('n-kind').value }; L.set('kind', s.kind); db.sessions.push(s); save('sessions'); queue({ k: 'ins', t: 'sessions', row: sessRow(s) }); A.open({ id: s.id }); ui.sheet = 'people'; render(); },
-  youth() { const n = $('new-youth').value.trim(), g = $('new-grp').value.trim(), c = $('new-cat').value.trim(); if (!n) return; if (db.riders.some(r => r.active !== false && r.name.toLowerCase() === n.toLowerCase())) { toast(t('toast.riderExists', { name: n })); return; } addRider(n, g, c); render(); $('new-youth').focus(); },
+  youth() { const n = $('new-youth').value.trim(), g = $('new-grp').value.trim(), c = $('new-cat').value.trim(), gen = $('new-gen').value; if (!n) return; if (db.riders.some(r => r.active !== false && r.name.toLowerCase() === n.toLowerCase())) { toast(t('toast.riderExists', { name: n })); return; } L.set('gen', gen); addRider(n, g, c, gen); render(); $('new-youth').focus(); },
   rider() { const r = db.riders.find(x => x.id === ui.edit); if (!r) return; const p = { name: $('r-name').value.trim() || r.name, grp: $('r-grp').value.trim() }, c = $('r-cat').value.trim();
-    if (c || r.category) p.category = c; Object.assign(r, p); save('riders'); queue({ k: 'upd', t: 'riders', id: r.id, patch: p }); ui.sheet = null; render(); toast(t('toast.riderSaved', { name: r.name })); },
+    if (c || r.category) p.category = c; const gen = $('r-gen').value; if (!noGenderCol && gen !== (r.gender || '')) p.gender = gen; Object.assign(r, p); save('riders'); queue({ k: 'upd', t: 'riders', id: r.id, patch: p }); ui.sheet = null; render(); toast(t('toast.riderSaved', { name: r.name })); },
   async screen() {
-    const id = $('ns-id').value.trim().toLowerCase(), name = $('ns-name').value.trim();
+    const id = $('ns-id').value.trim().toLowerCase(), name = $('ns-name').value.trim(), ori = $('ns-ori') ? $('ns-ori').value : '';
     if (!/^[a-z0-9-]{1,32}$/.test(id)) { toast(t('live.badId')); return; } if (!name) return;
-    const { error } = await sb.from('screens').insert({ id, name });
+    const { error } = await sb.from('screens').insert(ori ? { id, name, orientation: ori } : { id, name });
     if (error) { toast(isNetErr(error) ? t('toast.retryLater') : /duplicate/i.test(error.message) ? t('live.exists') : t('toast.refused', { msg: error.message })); return; }
     await pullScreens(); render(); toast(t('live.added', { name }));
   },
@@ -189,19 +189,20 @@ document.addEventListener('keydown', (/** @type {any} */ e) => { if (e.key === '
 function readFile(input, cb) { const f = input.files && input.files[0]; if (!f) return; const r = new FileReader();
   r.onload = () => { let txt; try { txt = new TextDecoder('utf-8', { fatal: true }).decode(/** @type {ArrayBuffer} */ (r.result)); } catch (e) { txt = new TextDecoder('windows-1252').decode(/** @type {ArrayBuffer} */ (r.result)); } cb(txt, f.name); };
   r.readAsArrayBuffer(f); input.value = ''; }
-/* Riders .csv: name ; group ; category. Exported from the Admin screen, edited (e.g. in Excel), imported back:
-   new names are added; for names already in the list, the group and category columns present in the file replace the current ones. */
+/* Riders .csv: name ; group ; category ; gender (F or M). Exported from the Admin screen, edited (e.g. in Excel), imported back:
+   new names are added; for names already in the list, the group, category and gender columns present in the file replace the current ones. */
 const csvCell = v => String(v || '').replace(/[;\r\n]/g, ' ').trim();
 function exportRiders() {
-  const rows = db.riders.filter(r => r.active !== false).sort((a, b) => byNat(a.name, b.name)).map(r => [r.name, r.grp, r.category].map(csvCell).join(';'));
-  download(t('admin.ridersFile') + '.csv', [[t('csv.name'), t('admin.group'), t('cat.label')].join(';'), ...rows].join('\r\n'));
+  const rows = db.riders.filter(r => r.active !== false).sort((a, b) => byNat(a.name, b.name)).map(r => [r.name, r.grp, r.category, r.gender].map(csvCell).join(';'));
+  download(t('admin.ridersFile') + '.csv', [[t('csv.name'), t('admin.group'), t('cat.label'), t('gender.label')].join(';'), ...rows].join('\r\n'));
 }
 function importRiders(rows) {
   const by = new Map(db.riders.filter(r => r.active !== false).map(r => [r.name.toLowerCase(), r])); let added = 0, updated = 0, same = 0;
   rows.forEach(c => {
     const r = by.get(c[0].toLowerCase());
-    if (!r) { by.set(c[0].toLowerCase(), addRider(c[0], c[1] || '', c[2] || '')); added++; return; }
+    if (!r) { by.set(c[0].toLowerCase(), addRider(c[0], c[1] || '', c[2] || '', toGender(c[3]))); added++; return; }
     const p = {}; if (c.length > 1 && (r.grp || '') !== c[1]) p.grp = c[1]; if (c.length > 2 && (r.category || '') !== c[2]) p.category = c[2];
+    if (c.length > 3 && !noGenderCol && (r.gender || '') !== toGender(c[3])) p.gender = toGender(c[3]);
     if (!Object.keys(p).length) { same++; return; }
     Object.assign(r, p); queue({ k: 'upd', t: 'riders', id: r.id, patch: p }); updated++;
   });
@@ -209,6 +210,7 @@ function importRiders(rows) {
 }
 const csvRows = txt => txt.replace(/^﻿/, '').split(/\r?\n/).map(l => l.split(/[;,\t]/).map(c => c.trim().replace(/^"|"$/g, ''))).filter(r => r[0] && !/^(name|nom|prénom|prenom|vorname)$/i.test(r[0]));
 document.addEventListener('change', (/** @type {any} */ e) => {
+  if (layoutChange(e.target)) return;   // a field of the layout editor (layouts.js)
   const id = e.target.id, s = cur();
   if (e.target.dataset && e.target.dataset.opt) { ui.exp[e.target.dataset.opt] = e.target.checked; render(); return; }
   if (e.target.dataset && e.target.dataset.z && e.target.dataset.f) { trialChange(e.target); return; }

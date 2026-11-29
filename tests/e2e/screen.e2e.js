@@ -83,6 +83,29 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'portrait: no overflow');
   await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(300);
   ok(await page.evaluate(() => { const m = document.querySelector('main'), tb = document.querySelector('table'); return tb.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1; }), 'landscape: 11 rows fit');
+  // 8b. display layout on a portrait screen, shown on a landscape output: turned by a quarter turn
+  await page.evaluate(() => { self.FAKE.offline = false; dispatchEvent(new Event('online')); });   // network back: the screen reconnects
+  await page.evaluate(([L, T]) => self.FAKE.update('screens', 'ecran1', { layout_id: L, orientation: 'portrait', session_id: T, live: true, updated_at: new Date().toISOString() }), [S.LAYOUT, S.T]);
+  await page.waitForSelector('.zn', { timeout: 5000 }); await wait(1200);
+  ok((await page.$$('.zn')).length === 5, 'layout: 5 zones');
+  ok(/rotate\(90deg\)/.test(await page.evaluate(() => document.getElementById('scr').style.transform)), 'portrait screen on a landscape output is turned');
+  const titles = await page.$$eval('.zh b', t => t.map(x => x.textContent));
+  ok(titles.includes('U11 · Garçons') && titles.includes('U11 · Filles') && titles.includes('U13'), 'zone titles ' + titles.join(' | '));
+  const boys = new Set(S.riders.filter(r => r.category === 'U11' && r.gender === 'M').map(r => r.name));
+  const z0 = await page.$$eval('.zn[data-k="0-0"] tbody td.nm', t => t.map(x => x.textContent));
+  ok(z0.length > 0 && z0.every(n => boys.has(n)), 'U11 boys zone shows only U11 boys (' + z0.length + ' rows)');
+  ok((await page.textContent('.zn[data-k="0-1"]')).includes('Pas encore'), 'U11 girls zone: no result yet');
+  ok((await page.textContent('.zn[data-k="2-0"]')).includes('16 h') && (await page.$('.zn[data-k="1-1"] .zclock')) !== null, 'message zone and logo zone');
+  const over = await page.evaluate(() => [...document.querySelectorAll('.zn .zb')].filter(b => b.scrollHeight > b.clientHeight + 2).map(b => b.parentElement.dataset.k + ':' + b.scrollHeight + '>' + b.clientHeight)); ok(!over.length, 'every zone fits its rows (paged) ' + over);
+  await shot(page, 's12-layout-portrait');
+  await page.evaluate(L => self.FAKE.update('layouts', L, { grid: { rows: [{ h: 1, cols: [{ w: 1, zone: { type: 'last', category: 'U13', gender: 'F', title: 'Arrivées filles' } }] }] }, updated_at: new Date().toISOString() }), S.LAYOUT);
+  await wait(1200); ok((await page.$$('.zn')).length === 1 && (await page.textContent('.zh b')) === 'Arrivées filles', 'layout changed in Admin: screen follows');
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { layout_id: null, orientation: 'landscape', updated_at: new Date().toISOString() }));
+  await wait(1200); ok((await page.$$('.zn')).length === 0 && (await page.evaluate(() => document.getElementById('scr').style.transform)) === '', 'layout removed: simple display, not turned');
+  // preview of a layout by an admin
+  const pv = await ctx.newPage(); await pv.addInitScript(([tables, accounts]) => { self.FAKE = { tables, accounts, user: { id: accounts['admin@x.fr'].id, email: 'admin@x.fr' } }; }, [S.tables, S.accounts]);
+  await pv.goto(BASE + 'screen.html?preview=' + S.LAYOUT + '&session=' + S.T); await pv.waitForSelector('.zn', { timeout: 5000 });
+  ok((await pv.$$('.zn')).length === 5 && (await pv.textContent('.bot')).includes('aperçu'), 'admin preview of a layout');
   // 9. account that is not a screen
   const p2 = await ctx.newPage(); await p2.addInitScript(([tables, accounts]) => { self.FAKE = { tables, accounts, user: { id: accounts['coach@x.fr'].id, email: 'coach@x.fr' } }; }, [S.tables, S.accounts]);
   await p2.goto(BASE + 'screen.html?ecran=ecran1'); await p2.waitForTimeout(800); ok((await p2.textContent('body')).includes("n'est pas un compte écran"), 'coach account refused on a screen');
@@ -93,6 +116,10 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await p3.goto(BASE + 'screen.html?source=local'); await p3.waitForSelector('table');
   ok((await p3.textContent('.bot')).includes('PC de compétition') && cdn === 0, 'local mode: live.json shown, no Supabase loaded');
   await shot(p3, 's11-local');
+  fs.writeFileSync(path.join(ROOT, 'live.json'), JSON.stringify({ title: 'Trial — PC local', updated: Date.now(), layout: { name: 'x', orientation: 'landscape', grid: { rows: [{ h: 1, cols: [{ w: 1, zone: { type: 'ranking', category: 'U11' } }, { w: 1, zone: { type: 'ranking', title: 'U13 F' } }] }] } },
+    tables: [{ name: 'U11', columns: ['#', 'Nom', 'Points'], rows: [[1, 'Tom', 30]] }, { name: 'U13 F', columns: ['#', 'Nom', 'Points'], rows: [[1, 'Lina', 28], [2, 'Zoé', 20]] }] }));
+  await p3.waitForTimeout(3500);
+  ok((await p3.$$('.zn')).length === 2 && (await p3.textContent('.zn[data-k="0-1"]')).includes('Zoé'), 'local mode with a layout: tables matched by category and title');
   fs.unlinkSync(path.join(ROOT, 'live.json')); await p3.waitForTimeout(3500); ok(await p3.$('.dot.off') !== null && await p3.$('table') !== null, 'local mode: file gone → offline, last ranking kept');
   ok(!errs.length && !e3.length, 'no page errors ' + JSON.stringify(errs.concat(e3)).slice(0, 300));
   await browser.close(); server.close(); done();

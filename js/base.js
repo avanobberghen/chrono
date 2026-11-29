@@ -31,7 +31,7 @@ const L = {
 const db = {
   me: L.get('me', null), riders: L.get('riders', []), sessions: L.get('sessions', []), events: L.get('events', {}),
   gpx: L.get('gpx', {}), outbox: L.get('outbox', []), failed: L.get('failed', []), offset: L.get('offset', 0),
-  coaches: L.get('coaches', []), pend: L.get('pend', {}), live: L.get('live', {}), screens: L.get('screens', [])
+  coaches: L.get('coaches', []), pend: L.get('pend', {}), live: L.get('live', {}), screens: L.get('screens', []), layouts: L.get('layouts', [])
 };
 const save = (...keys) => keys.forEach(k => L.set(k, db[k]));
 

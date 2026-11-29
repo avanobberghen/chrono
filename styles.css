@@ -315,3 +315,30 @@ body.desk .gobar{left:272px}
 .pwrap.top .pmenu{top:calc(100% + 6px);bottom:auto;left:auto;right:0;width:min(300px,calc(100vw - 32px))}
 .pgroup{font:700 11px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
 .psep{height:1px;background:var(--line);margin:4px 0}
+/* 1.15: display layouts (js/layouts.js) */
+.lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
+.lgrid{display:flex;flex-direction:column;gap:4px;background:#0A1626;border-radius:10px;padding:6px;aspect-ratio:16/9;width:100%}
+.lgrid.o-portrait{aspect-ratio:9/16;max-height:340px;width:auto;align-self:center}
+.lrow{display:flex;gap:4px;flex-basis:0;min-height:0}
+.lcell{flex-basis:0;min-width:0;min-height:0;border-radius:6px;background:#12243B;border:1px solid #21395A;color:#E9F0FA;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;text-align:center;overflow:hidden}
+.lcell b{font-size:12px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.lcell small{font-size:11px;color:#93A9C6}
+.lcell.z-message{background:#1d3a63}.lcell.z-logo{background:#0f2034}
+.lgrid.edit{gap:0;padding:8px;max-height:72vh}
+.lgrid.edit.o-portrait{max-height:72vh;height:72vh}
+.lgrid.edit .lrow{gap:0}
+.lgrid.edit .lcell{margin:3px;cursor:pointer}
+.lgrid.edit .lcell b{font-size:14px}
+.lcell.sel{border:2px solid #F5C542;box-shadow:0 0 0 2px rgba(245,197,66,.35) inset}
+.hdl{flex:none;background:transparent;position:relative;touch-action:none}
+.hdl.v{width:12px;cursor:col-resize}.hdl.h{height:12px;cursor:row-resize}
+.hdl::after{content:"";position:absolute;background:#4A90E2;border-radius:3px;opacity:.55}
+.hdl.v::after{left:4px;right:4px;top:30%;bottom:30%}.hdl.h::after{top:4px;bottom:4px;left:30%;right:30%}
+.hdl:hover::after{opacity:1}
+.led{display:flex;flex-direction:column;gap:14px}
+.ledtop{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.ledtop .grow{flex:1;min-width:200px}
+.ledmain{display:flex;flex-direction:column;gap:16px}
+.ledcanvas{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ledside{display:flex;flex-direction:column;gap:10px}
+.ledbar{align-items:center}.inline-f{flex-direction:row;align-items:center;gap:8px}.inline-f select{min-height:44px}
+body.desk .ledmain{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:start}

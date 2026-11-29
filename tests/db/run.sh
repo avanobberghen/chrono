@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 DB=${TEST_DB:-chrono_test}
 q() { psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 q -d postgres -c "drop database if exists $DB" -c "create database $DB" || exit 1
-for f in tests/db/supabase-stub.sql supabase/schema.sql supabase/update-1.12.sql supabase/schema.sql; do
+for f in tests/db/supabase-stub.sql supabase/schema.sql supabase/update-1.12.sql supabase/update-1.15.sql supabase/schema.sql; do
   # schema.sql twice and the update on top: every script must be safe to run again
   q -d $DB -f $f >/dev/null 2>/tmp/chrono-sql.err || { echo "FAIL running $f"; cat /tmp/chrono-sql.err; exit 1; }
 done
@@ -68,6 +68,15 @@ check $C ko "coach reads the publication log" "$(reads published_results_log)"
 check $A ok "admin reads the publication log" "$(reads published_results_log)"
 check $S ko "screen reads other accounts" "select case when count(*)<=1 then 'ZERO' else 'ROWS' end from allowed_users"
 check $C ko "coach makes himself admin" "$(rows "update allowed_users set role='admin' where user_id='$C'")"
+check $A ok "admin makes a layout" "insert into layouts(id,name,grid) values ('44444444-4444-4444-4444-444444444444','Two zones','{\"rows\":[]}')"
+check $C ko "coach makes a layout" "insert into layouts(name,grid) values ('x','{}')"
+check $C ko "coach changes a layout" "$(rows "update layouts set name='x'")"
+check $S ko "screen changes a layout" "$(rows "update layouts set name='x'")"
+check $S ok "screen reads layouts" "$(reads layouts)"
+check $A ok "admin gives a screen a layout and an orientation" "$(rows "update screens set layout_id='44444444-4444-4444-4444-444444444444', orientation='portrait' where id='ecran1'")"
+check $A ko "orientation must be landscape or portrait" "update screens set orientation='upside' where id='ecran1'"
+check $A ok "rider gender F" "$(rows "update riders set gender='F'")"
+check $A ko "rider gender must be F, M or empty" "update riders set gender='X'"
 check $A ok "admin unlocks" "$(rows "update sessions set locked=false where id='$K'")"
 check $C ok "coach taps after unlock" "$(tap $K webapp)"
 out=$(psql -X -d $DB -qtA -c "begin; set local role anon; select count(*) from screens;" 2>&1)

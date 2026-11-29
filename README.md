@@ -19,7 +19,7 @@ One coach stands at the start, others at split points or at the finish. A start 
 - Analysis: every run on one time axis, gap to the session best, progress during the session, sectors with the ideal time, laps, speeds.
 - Offline: taps are stored on the phone and synced later; phone clocks are aligned on the server clock.
 - GPS tracks (`.gpx` or `.fit`, also `.gz`) after the session: the start, split and finish points are found on one rider's track, the course is measured, and other riders' tracks are cut into runs automatically.
-- Result screens (TV, projector, Raspberry Pi) driven from **Admin > Live**: overall ranking, one category, every category in turn, latest finishes or a message, updated in real time. See "Result screens".
+- Result screens (TV, projector, Raspberry Pi) driven from **Admin > Live**: overall ranking, one category, every category in turn, latest finishes or a message, updated in real time; or a **display layout** that cuts the screen into zones (e.g. U15 boys next to U15 girls). Landscape or portrait screens. See "Result screens".
 - Competition lock: an admin locks a session and the database then refuses every tap from the phones. See "Locking a session".
 - Two layouts: one column with large buttons on a phone, with a profile button at the top right (administration, language, sign-out); on a computer (window at least 960 pixels wide), a side menu with the app's name and logo at the top left, the sessions of today and later, the administration pages, and the profile at the bottom left (sign-out, language, version).
 - Installable on the home screen, several languages, your own name, logo and colours.
@@ -64,6 +64,7 @@ The app is written in plain JavaScript, without any build step: the browser runs
 | `js/log.js` | The event log: runs, lock rules, `emit()` to record a tap |
 | `js/sync.js` | Sending and receiving data (Supabase), realtime, server clock, sign-in |
 | `js/views.js` | Screens: sign-in, home, session, admin with the Live tab; Timing and Results tabs |
+| `js/layouts.js` | Display layouts for the result screens: list and editor |
 | `js/shell.js` | Computer layout: side menu and profile menu around the page |
 | `js/trial.js` | Trial: zones, judging, results, trial analysis |
 | `js/gps.js` | GPS tracks, course, maps |
@@ -204,12 +205,12 @@ A result screen is a page, `screen.html`, that shows a ranking in large type on 
 
 1. Run `supabase/update-1.12.sql` (see "Database updates").
 2. Create an account for the screen, with the role `screen`: add its address to the allow-list in the Supabase SQL editor, then create the account in **Supabase > Authentication > Add user** (tick **Auto Confirm User**), as explained at the end of `update-1.12.sql`. Use an address that is not a coach's: an address has one role only. A screen account can only read the session on air; it cannot change anything.
-3. In the app, **Admin > Live**, add a screen, e.g. identifier `ecran1`, name `TV at the bar`.
+3. In the app, **Admin > Live > Screens**, add a screen, e.g. identifier `ecran1`, name `TV at the bar`, and its orientation: **Landscape** or **Portrait** (a TV turned on its side).
 4. On the device of the screen, open `https://<your address>/screen.html?ecran=ecran1` and sign in with the screen account. This is needed once: the device stays signed in.
 
 ### Choose what it shows
 
-In **Admin > Live**, for each screen: the session, the display, and **Put on air**. **Update** applies a change; **Cut the screen** shows the club logo.
+In **Admin > Live > Screens**, for each screen: the session, a display layout (see below) or a simple display, and **Put on air**. **Update** applies a change; **Cut the screen** shows the club logo.
 
 | Display | Shows |
 |---|---|
@@ -224,6 +225,24 @@ The optional **Message** is also shown as a banner above the ranking. Long ranki
 If the competition PC has published an official ranking for the session (table `published_results`, see below), the screen shows it instead of the ranking computed from the taps, with the words "official ranking" at the bottom.
 
 Signing in to the app with a screen account opens the result screen directly. `screen.html?logout` signs the screen out.
+
+### Display layouts
+
+A display layout cuts the screen into zones and says what each zone shows, so that one screen can show several rankings at once, e.g. U15 boys at the top and U15 girls below, with the latest finishes on the side. Layouts are made in **Admin > Live > Display layouts** (needs `supabase/update-1.15.sql`) and chosen per screen in **Screens**.
+
+- **Orientation**: landscape or portrait. A layout can only be used on a screen of the same orientation.
+- **Type of session**: course, circuit, trial, or any. A layout made for trial cannot be put on air with a timed session, and the other way round.
+- **Zones**: **+ Column** adds a zone to the right of the chosen one, **+ Row** adds a row below. Drag the bars between zones to change their size; **Even out sizes** makes them equal again.
+- **What a zone shows**: a **ranking** or the **latest finishes**, for one category and/or one gender (or all), a **message**, or the club **logo with the time**. The title is optional: without one, the zone is named after what it shows (e.g. "U15 · Girls").
+- **Preview**: once saved, **Open the preview** shows the layout with a session's results, in a new tab, without putting anything on air.
+
+On the screen, each zone pages through its ranking by itself when it is too long, and narrow zones show fewer columns (position, name, best time or points). When the competition PC has published an official ranking, a zone shows the published table whose name is the zone's title or its category (e.g. `U15`, or `U15 F` / `U15 Girls` for a category and a gender). In local mode, `live.json` can carry a layout too (`"layout": { "orientation": …, "grid": … }`, the same format as the app saves).
+
+The gender of each rider is set in **Admin > Riders** (when adding a rider, by tapping a name, or in the `.csv` file, fourth column: `F` or `M`).
+
+### Portrait screens
+
+A screen set to **Portrait** is drawn upright even when the TV or the Raspberry Pi sends a landscape picture: the page turns itself a quarter turn clockwise. If the TV is turned the other way, add `&rotate=left` to its link (`screen.html?ecran=ecran2&rotate=left`). If the device already sends a portrait picture, nothing is turned.
 
 ### Three ways to put it on a TV
 
@@ -265,7 +284,7 @@ Signing in to the app with a screen account opens the result screen directly. `s
 
 ## Categories
 
-Each rider can have a **category**, typically an age class such as `U11`, `U13`, `U15` (any short text works; the field suggests the ones already used). Set it when adding a rider, in the `.csv` import (third column), or later by tapping the rider's name in **Admin > Riders**.
+Each rider can have a **category**, typically an age class such as `U11`, `U13`, `U15` (any short text works; the field suggests the ones already used), and a **gender** (girl or boy). Set them when adding a rider, in the `.csv` import (third and fourth columns), or later by tapping the rider's name in **Admin > Riders**.
 
 When riders of a session have categories:
 
@@ -380,6 +399,7 @@ Some versions need a change in the database. They come with a file in `supabase/
 | 1.9 | `supabase/update-1.9.sql` | Trial zones and passages |
 | 1.10 | `supabase/update-1.10.sql` | Session type (course, circuit, trial) |
 | 1.12 | `supabase/update-1.12.sql` | Live result screens, session lock, Screen and Sync accounts (prepares the Live menu) |
+| 1.15 | `supabase/update-1.15.sql` | Riders' gender, display layouts, screen orientation |
 
 Until it is run, the app keeps working but the new data is not saved (categories, trial, session type), and the app shows a reminder. New installations do not need these files: `schema.sql` already includes everything.
 

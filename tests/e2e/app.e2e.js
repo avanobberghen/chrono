@@ -20,7 +20,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   // ---------- admin: Live tab ----------
   const a = await open('admin@x.fr');
   await a.waitForSelector('.fab'); await a.click('[data-act="prof"]');
-  ok((await a.$$('.pmenu [data-act="go"]')).length === 3 && (await a.$('.pmenu [data-act="logout"]')) !== null, 'phone: profile menu with the administration and sign-out');
+  ok((await a.$$('.pmenu [data-act="go"]')).length === 4 && (await a.$('.pmenu [data-act="logout"]')) !== null, 'phone: profile menu with the administration and sign-out');
   await shot(a, 'a0-phone-profile');
   await a.click('body', { position: { x: 30, y: 600 } }); await wait(100); ok((await a.$('.pmenu')) === null, 'phone: a tap outside closes the profile menu');
   await a.click('[data-act="prof"]'); await a.click('.pmenu [data-act="go"][data-id="coach"]'); await wait(200);
@@ -124,6 +124,43 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await d.setViewportSize({ width: 700, height: 900 }); await wait(300); ok(!(await d.$('.side')) && (await d.$('.back')) !== null && (await d.$('.tabs:not(.hidden)')) !== null, 'narrow window: phone layout again');
   await d.setViewportSize({ width: 1366, height: 800 }); await wait(300); ok(!!(await d.$('.side')), 'wide again: side menu back');
   await shot(d, 'a7-desktop');
+  // ---------- riders' gender ----------
+  await d.click('[data-act="go"][data-id="youth"]'); await wait(200);
+  await d.fill('#new-youth', 'Alice Test'); await d.fill('#new-cat', 'U15'); await d.selectOption('#new-gen', 'F'); await d.click('form[data-form="youth"] button'); await wait(500);
+  ok((await F(d, () => (self.FAKE.tables.riders.find(r => r.name === 'Alice Test') || {}).gender)) === 'F', 'new rider saved with her gender');
+  await d.click('.linkrow >> text=Léo Martin'); await d.selectOption('#r-gen', 'M'); await d.click('form[data-form="rider"] button[type="submit"]'); await wait(400);
+  ok((await F(d, () => self.FAKE.tables.riders.find(r => r.name === 'Léo Martin').gender)) === 'M', 'gender changed in the rider sheet');
+  // ---------- display layouts: editor ----------
+  await d.click('[data-act="go"][data-id="layouts"]'); await wait(300);
+  ok((await d.$$('.zcard.lay')).length === 1, 'Layouts page lists the saved layout');
+  await d.click('[data-act="laynew"]'); await wait(200);
+  await d.fill('#lay-name', 'Test U11'); await d.dispatchEvent('#lay-name', 'change');
+  await d.click('[data-act="zaddcol"]'); await wait(100);
+  ok((await d.$$('#lay-canvas .lcell')).length === 2 && (await d.$('#lay-canvas .lcell.sel[data-c="1"]')) !== null, 'column added, new zone selected');
+  await d.selectOption('#z-cat', 'U11'); await wait(100); await d.selectOption('#z-gen', 'F'); await wait(100);
+  ok((await d.textContent('#lay-canvas .lcell.sel b')) === 'U11 · Filles', 'zone shows U11 girls');
+  await d.click('[data-act="zaddrow"]'); await wait(100); await d.selectOption('#z-type', 'message'); await wait(100); await d.fill('#z-msg', 'Bravo à tous'); await d.dispatchEvent('#z-msg', 'change'); await wait(100);
+  ok((await d.$$('#lay-canvas .lrow')).length === 2, 'row added');
+  const bar = await d.$('#lay-canvas .hdl.v'), bb = await bar.boundingBox();
+  await d.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await d.mouse.down(); await d.mouse.move(bb.x + bb.width / 2 + 120, bb.y + bb.height / 2, { steps: 5 }); await d.mouse.up(); await wait(200);
+  const ws = await F(d, () => self.__chrono.ui.lay.grid.rows[0].cols.map(c => c.w)); ok(ws[0] > ws[1], 'dragging the bar resizes the columns ' + JSON.stringify(ws));
+  await d.click('[data-act="layori"][data-id="portrait"]'); await d.selectOption('#lay-kind', 'trial'); await wait(100);
+  await shot(d, 'a8-layout-editor');
+  await d.click('[data-act="laysave"]'); await wait(500);
+  const saved = await F(d, () => self.FAKE.tables.layouts.find(l => l.name === 'Test U11'));
+  ok(saved && saved.orientation === 'portrait' && saved.kind === 'trial' && saved.grid.rows.length === 2 && saved.grid.rows[0].cols[1].zone.category === 'U11' && saved.grid.rows[0].cols[1].zone.gender === 'F' && saved.grid.rows[1].cols[0].zone.message === 'Bravo à tous', 'layout saved with its zones');
+  ok((await d.$$('.zcard.lay')).length === 2, 'back to the list after saving');
+  // ---------- screens: orientation and layout ----------
+  await d.click('[data-act="go"][data-id="live"]'); await wait(300);
+  await d.selectOption('#sc-ecran1-lay', S.LAYOUT); await d.selectOption('#sc-ecran1-ori', 'landscape'); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);
+  ok((await F(d, () => self.FAKE.tables.screens[0].layout_id)) !== S.LAYOUT && (await d.textContent('.toast')).toLowerCase().includes('vertical'), 'portrait layout refused on a landscape screen');
+  await d.selectOption('#sc-ecran1-ori', 'portrait'); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(400);
+  const scr1 = await F(d, () => self.FAKE.tables.screens[0]); ok(scr1.layout_id === S.LAYOUT && scr1.orientation === 'portrait', 'screen gets the layout and the portrait orientation');
+  const lid = saved.id; await d.selectOption('#sc-ecran1-lay', lid); await d.selectOption('#sc-ecran1-sid', S.T); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);
+  ok((await d.textContent('.toast')).includes('Trial'), 'trial layout refused for a timed session');
+  await d.fill('#ns-id', 'ecran3'); await d.fill('#ns-name', 'TV verticale'); await d.selectOption('#ns-ori', 'portrait'); await d.click('form[data-form="screen"] button'); await wait(400);
+  ok((await F(d, () => (self.FAKE.tables.screens.find(x => x.id === 'ecran3') || {}).orientation)) === 'portrait', 'new screen created in portrait');
+  await shot(d, 'a9-screens');
   await d.click('[data-act="prof"]'); await d.click('.pmenu [data-act="logout"]'); await wait(300);
   ok((await d.$('form.login')) !== null && !(await d.$('.side')), 'sign-out from the profile menu');
   // ---------- screen and sync accounts in the app ----------

@@ -33,7 +33,7 @@ interface TrialData {
   /** for a correction: the id of the original passage */
   o?: string;
 }
-interface Rider { id: string; name: string; grp: string; category?: string; active?: boolean; }
+interface Rider { id: string; name: string; grp: string; category?: string; gender?: '' | 'F' | 'M'; active?: boolean; }
 interface Zone { id: string; name: string; gates: number[]; pen: number; time: number; }
 interface Session {
   id: string; name: string;
@@ -49,13 +49,37 @@ interface Session {
 }
 type ScreenView = 'general' | 'category' | 'last' | 'rotation' | 'message';
 interface ScreenOptions { category?: string; rotate_s?: number; message?: string; }
-/** One result screen (table screens), driven from Admin > Live. */
-interface Screen { id: string; name: string; session_id: string | null; view: ScreenView; options: ScreenOptions; live: boolean; updated_at?: string; }
+/** One result screen (table screens), driven from Admin > Live. (Not "Screen": that name is the browser's window.screen.) */
+interface ScreenRow { id: string; name: string; session_id: string | null; view: ScreenView; options: ScreenOptions; live: boolean; updated_at?: string;
+  orientation?: 'landscape' | 'portrait';
+  /** display layout used instead of view (table layouts) */
+  layout_id?: string | null; }
+/** What a zone of a layout shows. */
+interface LayoutZone {
+  type: 'ranking' | 'last' | 'message' | 'logo';
+  /** '' = every category */
+  category?: string;
+  /** '' = both */
+  gender?: '' | 'F' | 'M' | string;
+  /** shown above the zone; for a published ranking, also the name of the table to show */
+  title?: string;
+  message?: string;
+}
+/** A display layout (table layouts): rows of columns, sizes as relative weights. */
+interface Layout {
+  id: string | null; name: string;
+  orientation: 'landscape' | 'portrait';
+  kind: 'course' | 'circuit' | 'trial' | null;
+  grid: { rows: { h: number; cols: { w: number; zone: LayoutZone }[] }[] };
+  updated_at?: string;
+}
 /** A ranking published by the competition PC (published_results.payload), or the file live.json in local mode. */
 interface PublishedPayload {
   title?: string; updated?: number;
   screen?: ScreenOptions & { view?: ScreenView };
   tables: { name: string; columns: string[]; rows: (string | number)[][] }[];
+  /** local mode only: a display layout */
+  layout?: Layout;
 }
 
 /* ---------- computed by core.js ---------- */
@@ -101,7 +125,8 @@ interface Store {
   pend: Record<string, Record<string, number>>;
   /** trial passages being judged on this phone (per session, per rider) */
   live: Record<string, Record<string, any>>;
-  screens: Screen[];
+  screens: ScreenRow[];
+  layouts: Layout[];
 }
 /** A button in a toast message. */
 interface ToastBtn { act: string; label: string; id?: string; cls?: string; }

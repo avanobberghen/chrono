@@ -2,6 +2,8 @@
    screen.html?ecran=ecran1            follows the row "ecran1" of the screens table, chosen in Admin > Live.
    screen.html?source=local            reads live.json next to the page (served by the competition PC), no internet needed.
    screen.html?source=local&file=x.json  another file.     screen.html?logout   signs the screen out.
+   screen.html?preview=<layout id>&session=<session id>   preview of a display layout (admins, from Admin > Live > Layouts).
+   &rotate=left   a portrait screen shown on a landscape output turns the other way (default: clockwise).
    Rankings come from core.js (training) or from the ranking published by the competition PC (published_results). */
 (() => {
 'use strict';
@@ -13,6 +15,7 @@ try { if (CFG.SUPABASE_URL) CFG.SUPABASE_URL = new URL(String(CFG.SUPABASE_URL).
 const SET = Object.assign({ appName: 'Chrono', clubName: '', logo: '', language: 'auto', languages: ['en'], dark: {} }, self.CHRONO_SETTINGS || {});
 const Q = new URLSearchParams(location.search);
 const SCREEN = (Q.get('ecran') || Q.get('screen') || 'ecran1').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) || 'ecran1';
+const PREVIEW = Q.get('preview'), PSESSION = Q.get('session');
 const LOCAL = Q.get('source') === 'local', FILE = (Q.get('file') || 'live.json').replace(/[^\w.\-\/]/g, '');
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0';
 const ROWS = 11;            // rows per page: the layout is sized in vh so that 11 rows always fit
@@ -57,39 +60,67 @@ const logo = cls => SET.logo ? `<img class="${cls}" src="${esc(String(SET.logo))
 
 /* ---------- state ---------- */
 // screen: the row of the screens table; sess, riders, evs: the session on air; pub: ranking published by the competition PC
-const st = Object.assign({ screen: null, sess: null, riders: {}, evs: [], pub: null, local: null, at: 0 }, LS.get('model', {}));
+const st = Object.assign({ screen: null, sess: null, riders: {}, evs: [], pub: null, local: null, layout: null, at: 0 }, PREVIEW ? {} : LS.get('model', {}));
 let online = true, phase = 'boot', slide = 0, slideAt = Date.now(), lastSig = '', loginErr = '', busy = false;
 
 /* ---------- what to show: a list of tables, each cut into pages of ROWS rows ---------- */
 const rname = id => (st.riders[id] || {}).name || t('scr.unknown');
 const rcat = id => (st.riders[id] || {}).category || '';
-function computed(view, o) {
-  const s = st.sess, evs = st.evs || [], ids = [...new Set([...(s.rider_ids || []), ...evs.filter(e => e.type !== 'void').map(e => e.rider_id)])];
-  const cats = [...new Set(ids.map(rcat).filter(Boolean))].sort(byNat), nowMs = Date.now();
-  const trial = CORE.trialsOf(evs);
-  if (trial.length || s.kind === 'trial') {
-    const cols = ['#', t('scr.name'), t('scr.cat'), t('scr.points'), t('scr.pen'), t('scr.time'), t('scr.passages')];
-    if (view === 'last') {
-      const zn = id => { const z = ((s.trial || {}).zones || []).find(x => x.id === id); return z ? z.name : ''; };
-      return [{ name: t('scr.lastPassages'), columns: [t('scr.name'), t('scr.cat'), t('scr.zone'), t('scr.points'), t('scr.pen'), t('scr.time')],
-        rows: trial.slice(-(ROWS - 1)).reverse().map(p => ({ c: [rname(p.riderId), rcat(p.riderId), p.zn || zn(p.z), p.pts, p.pen, mmss(p.ms || 0)], fresh: nowMs - p.ts < FRESH_MS })) }];
-    }
-    const table = (name, list) => ({ name, columns: cols, rows: CORE.trialRank(evs, list).map((x, i) => ({ c: [i + 1, rname(x.r), rcat(x.r), x.pts, x.pen, mmss(x.ms), x.n], fresh: x.ps.some(p => nowMs - p.ts < FRESH_MS) })) });
-    return tables(view, o, cats, ids, table);
+const rgen = id => (st.riders[id] || {}).gender || '';
+/** Riders of the session on air (in its list or with a tap). */
+const sessIds = () => [...new Set([...((st.sess || {}).rider_ids || []), ...(st.evs || []).filter(e => e.type !== 'void').map(e => e.rider_id)])];
+const isTrialSess = () => (st.sess && st.sess.kind === 'trial') || CORE.trialsOf(st.evs || []).length > 0;
+/** Ranking table of some riders. compact: fewer columns, for a narrow zone. @param {string} name @param {string[]} list @param {boolean} [compact] */
+function rankTable(name, list, compact) {
+  const evs = st.evs || [], nowMs = Date.now();
+  if (isTrialSess()) {
+    const rows = CORE.trialRank(evs, list).map((x, i) => ({ c: compact ? [i + 1, rname(x.r), x.pts, x.pen] : [i + 1, rname(x.r), rcat(x.r), x.pts, x.pen, mmss(x.ms), x.n], fresh: x.ps.some(p => nowMs - p.ts < FRESH_MS) }));
+    return { name, columns: compact ? ['#', t('scr.name'), t('scr.points'), t('scr.pen')] : ['#', t('scr.name'), t('scr.cat'), t('scr.points'), t('scr.pen'), t('scr.time'), t('scr.passages')], rows };
   }
-  const runs = CORE.runsOf(evs).runs, cols = ['#', t('scr.name'), t('scr.cat'), t('scr.best'), t('scr.runs'), t('scr.last')];
-  if (view === 'last') {
-    const done = runs.filter(x => x.end != null).sort((a, b) => b.end - a.end).slice(0, ROWS - 1), rank = new Map(CORE.timedRank(runs).map((x, i) => [x.r, i + 1]));
-    return [{ name: t('scr.lastFinishes'), columns: [t('scr.name'), t('scr.cat'), t('scr.time'), t('scr.rank'), t('scr.at')],
-      rows: done.map(x => ({ c: [rname(x.riderId), rcat(x.riderId), CORE.fmt(x.end - x.start), rank.get(x.riderId) || '', hhmm(x.end, true)], fresh: nowMs - x.end < FRESH_MS })) }];
-  }
-  const table = (name, list) => ({ name, columns: cols, rows: CORE.timedRank(runs, list).map((x, i) => ({ c: [i + 1, rname(x.r), rcat(x.r), CORE.fmt(x.best), x.n, CORE.fmt(x.last)], fresh: nowMs - x.lastEnd < FRESH_MS, best: nowMs - x.lastEnd < FRESH_MS && x.last === x.best })) });
-  return tables(view, o, cats, ids, table);
+  const runs = CORE.runsOf(evs).runs;
+  const rows = CORE.timedRank(runs, list).map((x, i) => ({ c: compact ? [i + 1, rname(x.r), CORE.fmt(x.best)] : [i + 1, rname(x.r), rcat(x.r), CORE.fmt(x.best), x.n, CORE.fmt(x.last)], fresh: nowMs - x.lastEnd < FRESH_MS }));
+  return { name, columns: compact ? ['#', t('scr.name'), t('scr.best')] : ['#', t('scr.name'), t('scr.cat'), t('scr.best'), t('scr.runs'), t('scr.last')], rows };
 }
-function tables(view, o, cats, ids, table) {
-  if (view === 'category' && o.category) return [table(o.category, ids.filter(r => rcat(r) === o.category))];
-  if (view === 'rotation' && cats.length) return cats.map(c => table(c, ids.filter(r => rcat(r) === c)));
-  return [table(t('scr.general'), ids)];
+/** Latest finishes (or trial passages) of some riders, newest first. @param {string} name @param {string[]} list @param {boolean} [compact] @param {number} [max] */
+function lastTable(name, list, compact, max) {
+  const evs = st.evs || [], nowMs = Date.now(), keep = new Set(list), n = max || ROWS - 1, s = st.sess || {};
+  if (isTrialSess()) {
+    const zn = id => { const z = ((s.trial || {}).zones || []).find(x => x.id === id); return z ? z.name : ''; };
+    const ps = CORE.trialsOf(evs).filter(p => keep.has(p.riderId)).slice(-n).reverse();
+    return { name, columns: compact ? [t('scr.name'), t('scr.points'), t('scr.pen')] : [t('scr.name'), t('scr.cat'), t('scr.zone'), t('scr.points'), t('scr.pen'), t('scr.time')],
+      rows: ps.map(p => ({ c: compact ? [rname(p.riderId), p.pts, p.pen] : [rname(p.riderId), rcat(p.riderId), p.zn || zn(p.z), p.pts, p.pen, mmss(p.ms || 0)], fresh: nowMs - p.ts < FRESH_MS })) };
+  }
+  const runs = CORE.runsOf(evs).runs, rank = new Map(CORE.timedRank(runs, list).map((x, i) => [x.r, i + 1]));
+  const done = runs.filter(x => x.end != null && keep.has(x.riderId)).sort((a, b) => b.end - a.end).slice(0, n);
+  return { name, columns: compact ? [t('scr.name'), t('scr.time')] : [t('scr.name'), t('scr.cat'), t('scr.time'), t('scr.rank'), t('scr.at')],
+    rows: done.map(x => ({ c: compact ? [rname(x.riderId), CORE.fmt(x.end - x.start)] : [rname(x.riderId), rcat(x.riderId), CORE.fmt(x.end - x.start), rank.get(x.riderId) || '', hhmm(x.end, true)], fresh: nowMs - x.end < FRESH_MS })) };
+}
+function computed(view, o) {
+  const ids = sessIds(), cats = [...new Set(ids.map(rcat).filter(Boolean))].sort(byNat);
+  if (view === 'last') return [lastTable(isTrialSess() ? t('scr.lastPassages') : t('scr.lastFinishes'), ids)];
+  if (view === 'category' && o.category) return [rankTable(o.category, ids.filter(r => rcat(r) === o.category))];
+  if (view === 'rotation' && cats.length) return cats.map(c => rankTable(c, ids.filter(r => rcat(r) === c)));
+  return [rankTable(t('scr.general'), ids)];
+}
+/* ---------- display layouts: zones, each with its own ranking ---------- */
+/** Title of a zone (same as in the app's layout editor). @param {LayoutZone} z */
+function zoneLabel(z) {
+  if (z.title) return z.title;
+  if (z.type === 'message') return '';
+  if (z.type === 'logo') return '';
+  const who = [z.category, z.gender ? t('gender.' + z.gender + 'pl') : ''].filter(Boolean).join(' · ');
+  return z.type === 'last' ? (who ? t('lay.lastOf', { who }) : t('scr.lastFinishes')) : (who || t('scr.general'));
+}
+/** The table a zone shows: computed from the taps, or taken from the published ranking (by title or category). @param {LayoutZone} z @param {boolean} compact */
+function zoneTable(z, compact) {
+  const pub = LOCAL ? st.local : st.pub && st.pub.payload, title = zoneLabel(z);
+  if (pub) {
+    const all = published(pub, 'general', {}), want = [z.title, [z.category, z.gender ? t('gender.' + z.gender + 'pl') : ''].filter(Boolean).join(' '), z.category].filter(Boolean).map(x => String(x).toLowerCase());
+    const m = all.find(x => want.includes(x.name.toLowerCase())) || (!want.length ? all[0] : null);
+    return m ? { ...m, name: title } : { name: title, columns: [''], rows: [], missing: true };
+  }
+  const ids = sessIds().filter(r => (!z.category || rcat(r) === z.category) && (!z.gender || rgen(r) === z.gender));
+  return z.type === 'last' ? lastTable(title, ids, compact, 30) : rankTable(title, ids, compact);
 }
 // Published ranking (competition PC) or live.json: { title, tables: [{ name, columns: [...], rows: [[...], ...] }] }
 function published(payload, view, o) {
@@ -101,15 +132,17 @@ function model() {
   if (LOCAL) {
     const L = st.local; if (!L) return { kind: 'logo', note: t('scr.waitingFile', { file: FILE }) };
     const sc = L.screen || {}, o = { category: sc.category, rotate_s: sc.rotate_s, message: sc.message };
+    if (L.layout && L.layout.grid) return { kind: 'layout', layout: L.layout, title: L.title || '', rotate: +o.rotate_s || 10, source: t('scr.sourceLocal'), at: L.updated || st.at };
     if (sc.view === 'message') return { kind: 'message', text: o.message || '' };
     return { kind: 'tables', title: L.title || '', tables: published(L, sc.view, o), rotate: +o.rotate_s || 10, source: t('scr.sourceLocal'), at: L.updated || st.at };
   }
   const sc = st.screen;
   if (!sc || !sc.live) return { kind: 'logo' };
-  const o = sc.options || {};
+  const o = sc.options || {}, pub = st.pub && st.pub.payload;
+  if (sc.layout_id && st.layout && st.layout.grid && (st.sess || PREVIEW)) return { kind: 'layout', layout: st.layout, title: (pub && pub.title) || (st.sess ? st.sess.name : st.layout.name), rotate: +o.rotate_s || 10,
+    source: PREVIEW ? t('scr.preview') : pub ? t('scr.sourceExcel') : t('scr.sourceLive'), at: pub ? Date.parse(st.pub.published_at) || st.at : st.at };
   if (sc.view === 'message') return { kind: 'message', text: o.message || '' };
   if (!st.sess) return { kind: 'logo' };
-  const pub = st.pub && st.pub.payload;
   const tb = pub ? published(pub, sc.view, o) : computed(sc.view, o);
   return { kind: 'tables', title: (pub && pub.title) || st.sess.name, tables: tb, rotate: +o.rotate_s || 10, message: o.message || '',
     source: pub ? t('scr.sourceExcel') : t('scr.sourceLive'), at: pub ? Date.parse(st.pub.published_at) || st.at : st.at };
@@ -140,32 +173,92 @@ function draw() {
   if (m.kind === 'message') {
     root.innerHTML = `<div class="tv">${head(SET.clubName || SET.appName, '')}<main class="center"><p class="msg">${esc(m.text)}</p></main>${foot(null)}</div>`; return;
   }
+  if (m.kind === 'layout') { drawLayout(m); return; }
   const per = m.message ? ROWS - 1 : ROWS, S = slidesOf(m.tables, per); if (slide >= S.length) slide = 0;   // the banner takes one row
   const cur = S[slide], x = cur.x, rows = x.rows.slice(cur.p * per, (cur.p + 1) * per);
   const sub = [x.name, cur.n > 1 ? t('scr.page', { i: cur.p + 1, n: cur.n }) : ''].filter(Boolean).join(' · ');
-  // Column kinds: '#' = position, numbers and times right-aligned, the first text column takes the free width (names)
-  const num = c => typeof c === 'number' || /^[\d:.,\s+\-–]*$/.test(String(c));
-  const kind = x.columns.map((c, i) => i === 0 && c === '#' ? 'pos' : x.rows.length && x.rows.every(r => num(r.c[i])) ? 'n' : 'txt');
-  const nm = kind.indexOf('txt'); if (nm >= 0) kind[nm] = 'nm';
   root.innerHTML = `<div class="tv">${head(m.title, sub)}<main>
     ${m.message ? `<div class="banner">${esc(m.message)}</div>` : ''}
-    <table><thead><tr>${x.columns.map((c, i) => `<th class="${kind[i]}">${esc(c)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr class="${r.fresh ? 'fresh' : ''}">${r.c.map((c, i) => `<td class="${kind[i] || ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${x.columns.length}">${esc(t('scr.noResults'))}</td></tr>`}</tbody></table></main>
+    ${tableHtml(x, rows)}</main>
     ${S.length > 1 ? `<div class="pager">${S.map((_, i) => `<i class="${i === slide ? 'on' : ''}"></i>`).join('')}</div>` : ''}${foot(m)}</div>`;
   root.dataset.rotate = String(m.rotate);
 }
+/** A ranking table. Column kinds: '#' = position, numbers and times right-aligned, the first text column takes the free width (names). */
+function tableHtml(x, rows) {
+  const num = c => typeof c === 'number' || /^[\d:.,\s+\-–]*$/.test(String(c));
+  const kind = x.columns.map((c, i) => i === 0 && c === '#' ? 'pos' : x.rows.length && x.rows.every(r => num(r.c[i])) ? 'n' : 'txt');
+  const nm = kind.indexOf('txt'); if (nm >= 0) kind[nm] = 'nm';
+  return `<table><thead><tr>${x.columns.map((c, i) => `<th class="${kind[i]}">${esc(c)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr class="${r.fresh ? 'fresh' : ''}">${r.c.map((c, i) => `<td class="${kind[i] || ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${x.columns.length}">${esc(x.missing ? t('scr.noTable', { name: x.name }) : t('scr.noResults'))}</td></tr>`}</tbody></table>`;
+}
+// Pages of each zone: rows that fit (measured after drawing) and the page shown
+/** @type {Record<string, { cap: number, page: number }>} */
+const zst = {};
+function drawLayout(m) {
+  const rows = m.layout.grid.rows || [];
+  const zone = (z, k, wfrac) => {
+    if (z.type === 'message') return `<div class="zn zm" data-k="${k}">${z.title ? `<div class="zh"><b>${esc(z.title)}</b></div>` : ''}<div class="zmsg">${esc(z.message || '')}</div></div>`;
+    if (z.type === 'logo') return `<div class="zn zl" data-k="${k}">${logo('zlg')}<div class="zclock" data-clock>${hhmm(Date.now())}</div>${z.title ? `<div class="zsub">${esc(z.title)}</div>` : ''}</div>`;
+    const x = zoneTable(z, wfrac * contentW() < 1100), S = zst[k] = zst[k] || { cap: 6, page: 0 }, n = Math.max(1, Math.ceil(x.rows.length / S.cap));
+    if (S.page >= n) S.page = 0;
+    return `<div class="zn" data-k="${k}"><div class="zh"><b>${esc(x.name)}</b>${n > 1 ? `<small>${t('scr.page', { i: S.page + 1, n })}</small>` : ''}</div>
+      <div class="zb">${tableHtml(x, x.rows.slice(S.page * S.cap, (S.page + 1) * S.cap))}</div></div>`;
+  };
+  root.innerHTML = `<div class="tv">${head(m.title, '')}<main class="zones">${rows.map((row, r) => { const sw = row.cols.reduce((a, c) => a + (c.w || 1), 0);
+    return `<div class="zr" style="flex-grow:${row.h || 1}">${row.cols.map((c, ci) => `<div class="zc" style="flex-grow:${c.w || 1}">${zone(c.zone || {}, r + '-' + ci, (c.w || 1) / sw)}</div>`).join('')}</div>`; }).join('')}</main>${foot(m)}</div>`;
+  root.dataset.rotate = String(m.rotate);
+  // How many rows fit in each zone: measured on the drawn page, then drawn again if it changed
+  let changed = false;
+  root.querySelectorAll('.zn[data-k]').forEach((/** @type {HTMLElement} */ el) => {
+    const S = zst[el.dataset.k], body = /** @type {HTMLElement} */ (el.querySelector('.zb')); if (!S || !body) return;
+    const tb = /** @type {HTMLElement} */ (body.querySelector('tbody')), th = /** @type {HTMLElement} */ (body.querySelector('thead')), n = tb ? tb.children.length : 0;
+    if (!n) return;
+    const table = /** @type {HTMLElement} */ (body.querySelector('table')), head = th ? th.offsetHeight : 0, per = (table.offsetHeight - head) / n;
+    let cap = Math.max(1, Math.floor((body.clientHeight - head) / per));
+    if (table.offsetHeight > body.clientHeight) cap = Math.max(1, Math.min(cap, n - Math.ceil((table.offsetHeight - body.clientHeight) / per)));   // spacing above and below the table
+    if (cap !== S.cap && per > 0) { S.cap = cap; changed = true; }
+  });
+  if (changed && !drawLayout.again) { drawLayout.again = true; drawLayout(m); drawLayout.again = false; }
+}
+drawLayout.again = false;
 function loginView() {
   return `<form class="center login" id="login">${logo('big')}<h1>${esc(t('scr.title'))}</h1><p class="muted">${esc(t('scr.loginHelp', { id: SCREEN }))}</p>
     <input id="l-mail" type="email" autocomplete="username" placeholder="${esc(t('scr.email'))}" required value="${esc(LS.get('mail', ''))}">
     <input id="l-pass" type="password" autocomplete="current-password" placeholder="${esc(t('scr.password'))}" required>
     <button type="submit" ${busy ? 'disabled' : ''}>${esc(busy ? t('scr.wait') : t('scr.signIn'))}</button>${loginErr ? `<p class="err">${esc(loginErr)}</p>` : ''}</form>`;
 }
+/* ---------- size and orientation ----------
+   Sizes in screen.html are in var(--u) (1 % of the height of the page) and var(--w) (1 % of its width).
+   A portrait screen shown on a landscape output (a TV turned on its side) is drawn turned by a quarter turn. */
+let fitKey = '';
+/** Width of the drawn page in pixels (turned or not). */
+const contentW = () => parseFloat(root.style.width) || innerWidth;
+function wantOrientation() {
+  if (LOCAL) { const L = st.local || {}; return (L.screen && L.screen.orientation) || (L.layout && L.layout.orientation) || null; }
+  if (PREVIEW) return st.layout ? st.layout.orientation : null;
+  return (st.screen && st.screen.orientation) || null;
+}
+function fit() {
+  const W = innerWidth, H = innerHeight, want = wantOrientation(), turn = !!want && (want === 'portrait') !== (H > W);
+  const cw = turn ? H : W, ch = turn ? W : H, key = [cw, ch, turn].join('x');
+  if (key === fitKey) return; fitKey = key;
+  const s = root.style; s.width = cw + 'px'; s.height = ch + 'px';
+  s.setProperty('--u', ch / 100 + 'px'); s.setProperty('--w', cw / 100 + 'px');
+  const left = Q.get('rotate') === 'left';
+  s.transformOrigin = 'top left';
+  s.transform = turn ? (left ? 'rotate(-90deg) translateX(-100%)' : 'rotate(90deg) translateY(-100%)') : '';
+  root.classList.toggle('tall', ch > cw);
+  lastSig = '';
+}
+self.addEventListener('resize', () => { fit(); tick(); });
 // Redraw only when something visible changed (keeps the TV calm), and move through the pages
 function tick() {
   const c = $('clock'); if (c) c.textContent = hhmm(Date.now());
+  root.querySelectorAll('[data-clock]').forEach(el => { el.textContent = hhmm(Date.now()); });
+  fit();
   const rot = (+root.dataset.rotate || 10) * 1000;
-  if (Date.now() - slideAt >= rot) { slide++; slideAt = Date.now(); lastSig = ''; }
-  const sig = JSON.stringify([phase, online, slide, st.at, st.screen && st.screen.updated_at, st.pub && st.pub.seq, (st.evs || []).length, st.local && st.local.updated, Math.floor(Date.now() / 5000)]);
+  if (Date.now() - slideAt >= rot) { slide++; slideAt = Date.now(); lastSig = ''; Object.values(zst).forEach(z => { z.page++; }); }
+  const sig = JSON.stringify([phase, online, slide, st.at, st.screen && st.screen.updated_at, st.pub && st.pub.seq, (st.evs || []).length, st.local && st.local.updated, st.layout && st.layout.updated_at, fitKey, Math.floor(Date.now() / 5000)]);
   if (sig !== lastSig) { lastSig = sig; draw(); }
 }
 
@@ -181,17 +274,25 @@ async function pollLocal() {
 }
 
 /* ---------- cloud mode: Supabase, read-only screen account ---------- */
-let sb = null, chScreen = null, chData = null, dataFor = null, refreshing = false;
+let sb = null, chScreen = null, chData = null, dataFor = null, refreshing = false, noLay = false, noGen = false;
 const isNet = e => !e || (!e.code && /fetch|network|load failed|timeout|abort/i.test(e.message || ''));
-function keep() { LS.set('model', { screen: st.screen, sess: st.sess, riders: st.riders, evs: st.evs, pub: st.pub, at: st.at }); }
+function keep() { if (!PREVIEW) LS.set('model', { screen: st.screen, sess: st.sess, riders: st.riders, evs: st.evs, pub: st.pub, layout: st.layout, at: st.at }); }
 async function refresh() {
   if (refreshing) return; refreshing = true;
   try {
-    const sr = await sb.from('screens').select('id,name,session_id,view,options,live,updated_at').eq('id', SCREEN).maybeSingle();
-    if (sr.error) throw sr.error;
-    st.screen = sr.data || null; online = true;
+    if (PREVIEW) st.screen = { id: 'preview', name: '', live: true, session_id: PSESSION || null, layout_id: PREVIEW, view: 'general', options: {} };
+    else {
+      const sr = await sb.from('screens').select('id,name,session_id,view,options,live,updated_at' + (noLay ? '' : ',orientation,layout_id')).eq('id', SCREEN).maybeSingle();
+      if (sr.error && sr.error.code === '42703' && !noLay) { noLay = true; refreshing = false; return refresh(); }   // database before update-1.15.sql
+      if (sr.error) throw sr.error;
+      st.screen = sr.data || null;
+    }
+    online = true;
+    const lid = st.screen && st.screen.live && st.screen.layout_id;
+    if (lid) { const l = await sb.from('layouts').select('id,name,orientation,kind,grid,updated_at').eq('id', lid).maybeSingle(); if (l.error) throw l.error; st.layout = l.data || null; }
+    else st.layout = null;
     const sid = st.screen && st.screen.live ? st.screen.session_id : null;
-    if (!sid) { st.sess = null; st.evs = []; st.pub = null; subscribeData(null); }
+    if (!sid) { st.sess = null; st.evs = []; st.pub = null; subscribeData(null, lid || null); }
     else {
       const [s, p] = await Promise.all([
         sb.from('sessions').select('id,name,date,kind,rider_ids,trial').eq('id', sid).maybeSingle(),
@@ -206,15 +307,16 @@ async function refresh() {
           if (error) throw error; all = all.concat(data); if (data.length < 1000) break; from += 1000;
         }
         st.evs = all.map(e => ({ ...e, ts: Number(e.ts) }));
-        const need = [...new Set([...(st.sess.rider_ids || []), ...st.evs.map(e => e.rider_id)])].filter(id => !st.riders[id]);
-        if (need.length || !Object.keys(st.riders).length) {
-          const r = await sb.from('riders').select('id,name,category');
-          if (!r.error) st.riders = Object.fromEntries(r.data.map(x => [x.id, { name: x.name, category: x.category || '' }]));
+        {   // riders' names, categories and genders: read again each time (they change in Admin)
+          let r = await sb.from('riders').select('id,name,category' + (noGen ? '' : ',gender'));
+          if (r.error && r.error.code === '42703' && !noGen) { noGen = true; r = await sb.from('riders').select('id,name,category'); }
+          if (!r.error) st.riders = Object.fromEntries(r.data.map(x => [x.id, { name: x.name, category: x.category || '', gender: x.gender || '' }]));
         }
       } else if (!st.sess) st.evs = [];
-      subscribeData(sid);
+      subscribeData(sid, lid || null);
     }
     st.at = Date.now(); keep();
+    if (!PREVIEW) subscribeScreen();   // also after a start without network, when the realtime channel could not be opened
   } catch (e) {
     online = false;
     if (!isNet(e) && /JWT|401|403/.test((e.message || '') + (e.code || ''))) { phase = 'login'; }
@@ -228,10 +330,14 @@ function subscribeScreen() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'screens', filter: 'id=eq.' + SCREEN }, soon)
     .subscribe(s => { if (s === 'SUBSCRIBED') soon(); });
 }
-function subscribeData(sid) {
-  if (dataFor === sid) return;
-  if (chData) { sb.removeChannel(chData); chData = null; } dataFor = sid; if (!sid) return;
-  chData = sb.channel('screen-data-' + sid)
+/** Realtime for the session on air (taps, published ranking) and the screen's layout. @param {string | null} sid @param {string | null} lid */
+function subscribeData(sid, lid) {
+  const key = sid + '|' + lid; if (dataFor === key) return;
+  if (chData) { sb.removeChannel(chData); chData = null; } dataFor = key; if (!sid && !lid) return;
+  chData = sb.channel('screen-data-' + key);
+  if (lid) chData.on('postgres_changes', { event: '*', schema: 'public', table: 'layouts', filter: 'id=eq.' + lid }, soon);
+  if (!sid) { chData.subscribe(); return; }
+  chData
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: 'session_id=eq.' + sid }, p => {
       const e = p.new; if (!e || st.pub || (st.evs || []).some(x => x.id === e.id)) return;
       st.evs.push({ id: e.id, rider_id: e.rider_id, type: e.type, ts: Number(e.ts), target: e.target, data: e.data || null });
@@ -245,7 +351,7 @@ async function signedIn(user) {
   const { data, error } = await sb.from('allowed_users').select('role').eq('user_id', user.id).maybeSingle();
   if (error) { online = !isNet(error); phase = 'run'; tick(); return; }   // offline at start-up: show what was kept
   if (!data || !['screen', 'admin'].includes(data.role)) { phase = 'denied'; lastSig = ''; tick(); return; }
-  phase = 'run'; subscribeScreen(); refresh();
+  phase = 'run'; if (!PREVIEW) subscribeScreen(); refresh();
 }
 function loadScript(src) { return new Promise(res => { const s = document.createElement('script'); s.src = src; s.onload = s.onerror = () => res(); document.head.appendChild(s); }); }
 async function startCloud() {
