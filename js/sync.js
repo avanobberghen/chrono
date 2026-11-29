@@ -14,7 +14,7 @@ function netLabel() {
   if (n) return ['off', t('net.sending') + pend];
   return ['', t('net.synced')];
 }
-function paintNet() { const el = $('net'); if (!el) return; const [c, l] = netLabel(); el.className = 'net ' + c; el.innerHTML = '<i></i>' + esc(l); }
+function paintNet() { const [c, l] = netLabel(); document.querySelectorAll('[data-net]').forEach(el => { el.className = 'net ' + c; el.innerHTML = '<i></i>' + esc(l); }); }
 
 /** Sends the queued changes, oldest first, by batches of inserts. Stops at the first network error. */
 async function push() {
@@ -83,7 +83,7 @@ async function pull() {
     save('riders', 'sessions');
     if (ui.view === 'session' && !cur()) { ui.view = 'home'; toast(t('toast.sessionGone')); }
     if (ui.view === 'session') await pullEvents(ui.sid);
-    if (isAdmin()) { await pullCoaches(); if (ui.view === 'admin' && ui.adminTab === 'live') await pullScreens(); }
+    if (isAdmin()) { await pullCoaches(); await pullScreens(); }   // screens: also for the side menu (computer layout)
     render(true);
   } catch (e) { setNet(false); }
 }

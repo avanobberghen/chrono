@@ -21,6 +21,7 @@ One coach stands at the start, others at split points or at the finish. A start 
 - GPS tracks (`.gpx` or `.fit`, also `.gz`) after the session: the start, split and finish points are found on one rider's track, the course is measured, and other riders' tracks are cut into runs automatically.
 - Result screens (TV, projector, Raspberry Pi) driven from **Admin > Live**: overall ranking, one category, every category in turn, latest finishes or a message, updated in real time. See "Result screens".
 - Competition lock: an admin locks a session and the database then refuses every tap from the phones. See "Locking a session".
+- Two layouts: one column with large buttons on a phone; on a computer (window at least 960 pixels wide), a side menu with the app's name and logo at the top left, the sessions of today and later, the administration pages, and the profile at the bottom left (sign-out, language, version).
 - Installable on the home screen, several languages, your own name, logo and colours.
 
 ## How it is built
@@ -63,6 +64,7 @@ The app is written in plain JavaScript, without any build step: the browser runs
 | `js/log.js` | The event log: runs, lock rules, `emit()` to record a tap |
 | `js/sync.js` | Sending and receiving data (Supabase), realtime, server clock, sign-in |
 | `js/views.js` | Screens: sign-in, home, session, admin with the Live tab; Timing and Results tabs |
+| `js/shell.js` | Computer layout: side menu and profile menu around the page |
 | `js/trial.js` | Trial: zones, judging, results, trial analysis |
 | `js/gps.js` | GPS tracks, course, maps |
 | `js/pdf.js` | PDF export and the Export tab |

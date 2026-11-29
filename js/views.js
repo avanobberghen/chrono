@@ -26,9 +26,13 @@ const V = {
     const td = today(), live = db.sessions.filter(s => !s.archived), arch = db.sessions.filter(s => s.archived).sort((a, b) => a.date < b.date ? 1 : -1);
     const up = live.filter(s => s.date >= td).sort((a, b) => a.date < b.date ? -1 : 1), past = live.filter(s => s.date < td).sort((a, b) => a.date < b.date ? 1 : -1);
     const card = s => `<li><button class="card" data-act="open" data-id="${s.id}"><span class="grow"><b>${esc(s.name)}${kindTag(s)}${sealTag(s)}</b><small>${fDate(s.date)} · ${nRiders(s.rider_ids.length)}</small></span>${s.archived ? `<span class="tag">${t('home.archivedTag')}</span>` : s.date === td ? `<span class="tag today">${t('home.todayTag')}</span>` : s.date > td ? `<span class="tag">${t('home.upcomingTag')}</span>` : ''}</button></li>`;
-    const [c, lab] = netLabel();
+    const [c, lab] = netLabel(), W = usesShell(), lst = W ? 'list cards' : 'list';
+    if (W) return `<header class="page"><h1>${t('side.sessions')}<small>${esc([SET.clubName, t('side.count', { n: live.length })].filter(Boolean).join(' · '))}</small></h1><button class="primary" data-act="new">+ ${t('home.newSession')}</button></header>
+    <h2>${t('home.upcoming')}</h2><ul class="${lst}">${up.map(card).join('') || `<li class="hint">${t('home.noUpcoming')}</li>`}</ul>
+    <h2>${t('home.past')}</h2><ul class="${lst}">${past.map(card).join('') || `<li class="hint">${t('home.noPast')}</li>`}</ul>
+    ${arch.length ? `<div class="tools"><button class="ghost" data-act="arch">${t(ui.showArch ? 'home.hideArchived' : 'home.showArchived', { n: arch.length })}</button></div>${ui.showArch ? `<ul class="${lst}">${arch.map(card).join('')}</ul>` : ''}` : ''}`;
     return `<header class="bar"><div class="brand">${logoImg('')}<h1>${esc(SET.appName)}<small>${esc([SET.clubName, db.me ? db.me.name : ''].filter(Boolean).join(' · '))}</small></h1></div>${isAdmin() ? `<button class="ghost" data-act="admin">${t('home.admin')}</button>` : ''}<button class="ghost" data-act="logout">${t('home.signOut')}</button></header>
-    <div class="tools"><button class="net ${c}" id="net" data-act="sync"><i></i>${esc(lab)}</button></div>
+    <div class="tools"><button class="net ${c}" data-net data-act="sync"><i></i>${esc(lab)}</button></div>
     <h2>${t('home.upcoming')}</h2><ul class="list">${up.map(card).join('') || `<li class="hint">${t('home.noUpcoming')}</li>`}</ul>
     <h2>${t('home.past')}</h2><ul class="list">${past.map(card).join('') || `<li class="hint">${t('home.noPast')}</li>`}</ul>
     ${arch.length ? `<div class="tools"><button class="ghost" data-act="arch">${t(ui.showArch ? 'home.hideArchived' : 'home.showArchived', { n: arch.length })}</button></div>${ui.showArch ? `<ul class="list">${arch.map(card).join('')}</ul>` : ''}` : ''}
@@ -38,17 +42,20 @@ const V = {
     const s = cur(), P = postsOf(s), isTrial = kindOf(s) === 'trial';
     if (P.length && !P.some(([k]) => k === ui.poste)) ui.poste = P[0][0];   // the saved post is not offered for this type of session
     const T = [['chrono', isTrial ? t('post.trial') : t('tab.chrono')], ['results', t('tab.results')], ['analysis', t('tab.analysis')], ['gpx', t('tab.gpx')], ['export', t('tab.export')], ['setup', t('tab.setup')]], [c, lab] = netLabel();
-    return `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button><span style="flex:1"></span>
-      <button class="net ${c}" id="net" data-act="sync"><i></i>${esc(lab)}</button></header>
+    const top = usesShell() ? `<nav class="crumbs"><button class="linkish" data-act="home">${t('side.sessions')}</button><span>›</span><span>${esc(s.name)}</span></nav>`
+      : `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button><span style="flex:1"></span>
+      <button class="net ${c}" data-net data-act="sync"><i></i>${esc(lab)}</button></header>`;
+    return `${top}
     <header class="bar" style="padding-top:0"><h1>${esc(s.name)}${kindTag(s)}${sealTag(s)}<small>${fDate(s.date)} · ${nRiders(s.rider_ids.length)}${s.archived ? ' · ' + t('session.archived') : ''}</small></h1></header>
     <div class="tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" aria-selected="${ui.tab === k}" data-act="tab" data-id="${k}">${l}</button>`).join('')}</div>
     ${ui.tab === 'chrono' ? isTrial ? trialView(s) : `${locked(s) || sealed(s) || P.length < 2 ? '' : `<div class="label">${t('session.myPost')}</div><div class="seg">${P.map(([k, l]) => `<button aria-pressed="${ui.poste === k}" data-act="poste" data-id="${k}">${l}</button>`).join('')}</div>`}${ui.poste === 'trial' && !locked(s) && !sealed(s) ? trialView(s) : chrono(s)}` : ui.tab === 'setup' ? setupView(s) : ui.tab === 'results' ? results(s) : ui.tab === 'analysis' ? analysis(s) : ui.tab === 'export' ? exportView(s) : gpxView(s)}`;
   },
   admin() {
     const y = ui.adminTab === 'youth', lv = ui.adminTab === 'live', riders = db.riders.filter(r => r.active !== false).sort((a, b) => a.name.localeCompare(b.name, LOC));
-    return `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button></header>
-    <header class="bar" style="padding-top:0"><h1>${t('admin.title')}<small>${t('admin.subtitle')}</small></h1></header>
-    <div class="tabs" role="tablist"><button role="tab" aria-selected="${y}" data-act="atab" data-id="youth">${t('admin.ridersTab', { n: riders.length })}</button><button role="tab" aria-selected="${ui.adminTab === 'coach'}" data-act="atab" data-id="coach">${t('admin.coachesTab', { n: db.coaches.length })}</button><button role="tab" aria-selected="${lv}" data-act="atab" data-id="live">${t('live.tab')}</button></div>
+    const W = usesShell(), sub = { youth: 'side.riders', coach: 'side.coaches', live: 'side.live' }[ui.adminTab] || 'admin.title';
+    return `${W ? `<header class="page"><h1>${t(sub)}${ui.adminTab === 'live' ? '' : `<small>${t('admin.subtitle')}</small>`}</h1></header>` : `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button></header>
+    <header class="bar" style="padding-top:0"><h1>${t('admin.title')}<small>${t('admin.subtitle')}</small></h1></header>`}
+    <div class="tabs ${W ? 'hidden' : ''}" role="tablist"><button role="tab" aria-selected="${y}" data-act="atab" data-id="youth">${t('admin.ridersTab', { n: riders.length })}</button><button role="tab" aria-selected="${ui.adminTab === 'coach'}" data-act="atab" data-id="coach">${t('admin.coachesTab', { n: db.coaches.length })}</button><button role="tab" aria-selected="${lv}" data-act="atab" data-id="live">${t('live.tab')}</button></div>
     ${lv ? liveView() : y ? `<form class="inline" data-form="youth"><input id="new-youth" placeholder="${t('admin.fullName')}" autocomplete="off" required><input id="new-grp" placeholder="${t('admin.group')}" autocomplete="off" list="grp-list" style="flex:0 1 96px"><input id="new-cat" placeholder="${t('cat.label')}" autocomplete="off" list="cat-list" style="flex:0 1 84px"><button class="primary" type="submit">${t('common.add')}</button></form>
       <div class="tools"><label class="ghost file">${t('admin.importCsv')}<input type="file" id="csv-youth" accept=".csv,text/csv,text/plain"></label><button class="ghost" data-act="ridercsv">${t('admin.exportCsv')}</button></div><div class="note">${t('admin.ridersCsvHelp')}</div>
       ${noCatCol ? `<div class="hint">${t('cat.dbMissing')}</div>` : ''}${lists()}
@@ -84,7 +91,7 @@ function liveView() {
       <a class="ghost navlink" href="${esc(screenUrl(id))}" target="_blank" rel="noopener">${t('live.open')}</a><button class="ghost" data-act="scrcopy" data-id="${id}">${t('live.copyLink')}</button>
       <button class="ghost danger" data-act="scrdel" data-id="${id}">${t(ui.scrDel === id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`; };
   return `<div class="note">${t('live.help')}</div>
-    ${db.screens.map(card).join('') || `<div class="hint">${t('live.none')}</div>`}
+    <div class="scrs">${db.screens.map(card).join('') || `<div class="hint">${t('live.none')}</div>`}</div>
     <h2>${t('live.addTitle')}</h2><form class="inline" data-form="screen"><input id="ns-id" placeholder="ecran1" pattern="[a-z0-9-]{1,32}" autocomplete="off" required style="flex:0 1 110px" aria-label="${t('live.screenId')}"><input id="ns-name" placeholder="${t('live.screenName')}" autocomplete="off" required><button class="primary" type="submit">${t('common.add')}</button></form>
     <div class="note">${t('live.addHelp')}</div>`;
 }

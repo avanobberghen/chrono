@@ -467,5 +467,12 @@ self.CHRONO_LANGS.fr = {
   'scr.wrong': "E-mail ou mot de passe incorrect.",
   'scr.notScreen': "Ce compte n'est pas un compte écran.",
   'scr.signOut': "Se déconnecter",
-  'scr.notConfigured': "La connexion à Supabase n'est pas configurée (config.js)."
+  'scr.notConfigured': "La connexion à Supabase n'est pas configurée (config.js).",
+  'side.menu': "Menu",
+  'side.sessions': "Sessions",
+  'side.count': { one: "1 session", other: "{n} sessions" },
+  'side.admin': "Administration",
+  'side.riders': "Coureurs",
+  'side.coaches': "Encadrants",
+  'side.live': "Écrans (Live)"
 };

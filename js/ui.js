@@ -75,7 +75,8 @@ function render(bg) {
   if (ui.view === 'admin' && !isAdmin()) ui.view = 'home';
   R = ui.view === 'session' ? runsOf(ui.sid) : [];
   const open = new Set([...document.querySelectorAll('details[data-k][open]')].map((/** @type {HTMLDetailsElement} */ d) => d.dataset.k));   // keep opened details open across refreshes
-  app.innerHTML = V[ui.view]() + sheet();
+  const W = usesShell(); document.body.classList.toggle('desk', W);
+  app.innerHTML = (W ? shell(V[ui.view]()) : V[ui.view]()) + sheet();
   open.forEach(k => { const d = /** @type {HTMLDetailsElement} */ (document.querySelector(`details[data-k="${k}"]`)); if (d) d.open = true; });
   const tb = /** @type {HTMLElement} */ (document.querySelector('.tabs')), sel = /** @type {HTMLElement} */ (tb && tb.querySelector('[aria-selected="true"]'));   // keep the open tab visible
   if (sel) { if (sel.offsetLeft + sel.offsetWidth > tb.scrollLeft + tb.clientWidth) tb.scrollLeft = sel.offsetLeft + sel.offsetWidth - tb.clientWidth; else if (sel.offsetLeft < tb.scrollLeft) tb.scrollLeft = sel.offsetLeft; }

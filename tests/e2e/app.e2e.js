@@ -5,7 +5,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const { server, base: BASE } = await serve(), browser = await launch();
   const now = Date.now(), S = seed(now), errs = [];
   async function open(email, opts = {}) {
-    const ctx = await browser.newContext({ viewport: { width: 420, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block' });
+    const ctx = await browser.newContext({ viewport: opts.viewport || { width: 420, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block' });
     await ctx.route(/supabase-js/, r => r.fulfill({ contentType: 'application/javascript', body: FAKE }));
     const tables = JSON.parse(JSON.stringify(S.tables)); if (opts.mutate) opts.mutate(tables);
     const page = await ctx.newPage(); page.on('pageerror', e => errs.push(e.message));
@@ -95,6 +95,29 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await wait(700);
   ok((await F(a, () => self.FAKE.tables.events.filter(e => e.type === 'trial').length)) === nT + 1, 'trial passage judged and saved');
   ok(errs.length === e0, 'no error while judging');
+  // ---------- computer layout: side menu and profile ----------
+  ok(!(await a.$('.side')), 'phone width: no side menu');
+  const d = await open('admin@x.fr', { viewport: { width: 1366, height: 800 } });
+  await d.waitForSelector('.side'); await wait(300);
+  ok(await d.$('.fab') === null && await d.$('.list.cards') !== null, 'computer: side menu, sessions as cards, no round + button');
+  ok((await d.$$('.side [data-act="open"]')).length === 2, 'side menu lists the sessions of today and later');
+  await d.click('.side [data-act="open"]'); await wait(200);
+  ok((await d.textContent('.crumbs')).includes('Sessions') && (await d.$('.side .nav.sub.on')) !== null, 'session opened from the side menu, highlighted, breadcrumb');
+  await d.click('[data-act="go"][data-id="coach"]'); await wait(300);
+  ok((await d.textContent('.page h1')).startsWith('Encadrants') && (await d.$('.tabs.hidden')) !== null, 'admin page from the side menu, no tabs');
+  await d.click('[data-act="go"][data-id="live"]'); await wait(300); ok((await d.$$('.zcard.scr')).length === 1, 'Live page from the side menu');
+  await d.click('[data-act="prof"]'); await wait(100); ok((await d.$('.pmenu')) !== null, 'profile menu opens');
+  await d.click('[data-act="prof"]'); await wait(100); ok((await d.$('.pmenu')) === null, 'profile menu closes');
+  await d.click('[data-act="prof"]'); await d.selectOption('#lang-pick', 'en'); await wait(200);
+  ok((await d.textContent('.side')).includes('Riders') && (await d.$('.pmenu')) === null, 'language changed from the profile menu');
+  await d.click('[data-act="prof"]'); await d.selectOption('#lang-pick', 'fr'); await wait(200);
+  await d.click('.side [data-act="new"]'); await wait(150); ok((await d.$('.veil .sheet')) !== null, 'new session window from the side menu');
+  await d.click('[data-act="close"]');
+  await d.setViewportSize({ width: 700, height: 900 }); await wait(300); ok(!(await d.$('.side')) && (await d.$('.back')) !== null && (await d.$('.tabs:not(.hidden)')) !== null, 'narrow window: phone layout again');
+  await d.setViewportSize({ width: 1366, height: 800 }); await wait(300); ok(!!(await d.$('.side')), 'wide again: side menu back');
+  await shot(d, 'a7-desktop');
+  await d.click('[data-act="prof"]'); await d.click('.pmenu [data-act="logout"]'); await wait(300);
+  ok((await d.$('form.login')) !== null && !(await d.$('.side')), 'sign-out from the profile menu');
   // ---------- screen and sync accounts in the app ----------
   const sc1 = await open('ecran@x.fr'); await sc1.waitForURL(/screen\.html/, { timeout: 5000 }).catch(() => {}); ok(/screen\.html/.test(sc1.url()), 'screen account is sent to screen.html');
   const sy = await open('sync@x.fr'); await wait(1000); ok((await sy.textContent('body')).includes("agent du PC"), 'sync account refused in the app');

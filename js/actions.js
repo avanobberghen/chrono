@@ -8,6 +8,9 @@ const A = {
   home() { ui.view = 'home'; ui.editSid = null; ui.place = null; ui.sheet = null; ui.multi = false; ui.sel = []; ui.sid = null; subscribeSession(null); if (wake) { try { wake.release(); } catch (e) {} wake = null; } },
   open(d) { ui.view = 'session'; ui.sid = d.id; ui.tab = 'chrono'; ui.multi = false; ui.sel = []; subscribeSession(d.id); pullEvents(d.id); keepAwake(); },
   admin() { ui.view = 'admin'; pullCoaches().then(() => render(true)); if (ui.adminTab === 'live') pullScreens().then(() => render(true)); },
+  // Computer layout: profile menu and side menu
+  prof() { ui.prof = !ui.prof; },
+  go(d) { if (d.id === 'home') { A.home(); return; } ui.view = 'admin'; ui.sid = null; subscribeSession(null); A.atab(d); if (d.id !== 'live') pullCoaches().then(() => render(true)); },
   atab(d) { ui.adminTab = d.id; ui.scrDel = null; if (d.id === 'live') pullScreens().then(() => render(true)); },
   // Live: publish a session on a screen, update what it shows, or cut it (the screen then shows the club logo)
   scrlive(d) { const sc = db.screens.find(x => x.id === d.id); if (!sc) return; const f = screenForm(d.id);
@@ -171,7 +174,8 @@ document.addEventListener('pointerup', release, true); document.addEventListener
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing() && !holding) { dirty = false; render(); } }, 120));
 document.addEventListener('click', (/** @type {any} */ e) => {
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
-  const act = el.dataset.act, r = A[act](el.dataset); dirty = false;
+  const act = el.dataset.act; if (act !== 'prof') ui.prof = false;
+  const r = A[act](el.dataset); dirty = false;
   if (!(r && r.then) && act !== 'pdfshare' && act !== 'pdfdown') render();
   if (ui.sheet === 'people' && /^add/.test(act)) { const q = $('q'); if (q) q.focus(); }
 });
@@ -206,7 +210,7 @@ document.addEventListener('change', (/** @type {any} */ e) => {
   const id = e.target.id, s = cur();
   if (e.target.dataset && e.target.dataset.opt) { ui.exp[e.target.dataset.opt] = e.target.checked; render(); return; }
   if (e.target.dataset && e.target.dataset.z && e.target.dataset.f) { trialChange(e.target); return; }
-  if (id === 'lang-pick') { L.set('lang', e.target.value); setLang(e.target.value); e.target.blur(); render(); return; }
+  if (id === 'lang-pick') { L.set('lang', e.target.value); setLang(e.target.value); e.target.blur(); ui.prof = false; render(); return; }
   if (id === 'e-name' && s) { const v = e.target.value.trim(); if (v) { s.name = v; save('sessions'); queue({ k: 'upd', t: 'sessions', id: s.id, patch: { name: v } }); } }
   if (id === 'e-kind' && s && KINDS.includes(e.target.value)) { s.kind = e.target.value; save('sessions'); queue({ k: 'upd', t: 'sessions', id: s.id, patch: { kind: s.kind } }); if (noKindCol) toast(t('kind.needDb')); render(); return; }
   if (id === 'e-date' && s && e.target.value) { s.date = e.target.value; save('sessions'); queue({ k: 'upd', t: 'sessions', id: s.id, patch: { date: s.date } }); }

@@ -13,6 +13,7 @@ function boot() {
   setInterval(() => { if (document.visibilityState === 'visible' && authed) pull(); }, 60000);
   setInterval(syncClock, 600000);
   setInterval(trialTick, 250);
+  if (self.matchMedia) { const mq = matchMedia(WIDE); const re = () => render(); if (mq.addEventListener) mq.addEventListener('change', re); else if (mq.addListener) mq.addListener(re); }
   render(); initAuth(); initUpdates();
 }
 const missing = SET.languages.filter(c => !(self.CHRONO_LANGS || {})[c]);

@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "strict": false
   },
-  "files": ["types.d.ts", "core.js", "js/base.js", "js/log.js", "js/sync.js", "js/views.js", "js/trial.js", "js/gps.js", "js/pdf.js", "js/analysis.js", "js/ui.js", "js/actions.js", "js/boot.js", "screen.js"]
+  "files": ["types.d.ts", "core.js", "js/base.js", "js/log.js", "js/sync.js", "js/views.js", "js/shell.js", "js/trial.js", "js/gps.js", "js/pdf.js", "js/analysis.js", "js/ui.js", "js/actions.js", "js/boot.js", "screen.js"]
 }

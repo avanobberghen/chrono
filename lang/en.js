@@ -473,5 +473,12 @@ self.CHRONO_LANGS.en = {
   'scr.wrong': "Wrong email or password.",
   'scr.notScreen': "This account is not a screen account.",
   'scr.signOut': "Sign out",
-  'scr.notConfigured': "The connection to Supabase is not set up (config.js)."
+  'scr.notConfigured': "The connection to Supabase is not set up (config.js).",
+  'side.menu': "Menu",
+  'side.sessions': "Sessions",
+  'side.count': { one: "1 session", other: "{n} sessions" },
+  'side.admin': "Administration",
+  'side.riders': "Riders",
+  'side.coaches': "Coaches",
+  'side.live': "Screens (Live)"
 };
