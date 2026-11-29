@@ -76,6 +76,25 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   ok(!(await c2.textContent('body')).includes('expirée'), 'no false "session expired"');
   const toast = await c2.$('.toast'); ok(toast && (await toast.textContent()).includes('refusé'), 'coach told the tap was refused');
   await shot(c2, 'a5-refused');
+  // ---------- every tab of a timed and a trial session opens without error ----------
+  const e0 = errs.length;
+  for (const sid of [S.T, S.K]) {
+    await a.click('[data-act="home"]'); await a.click(`[data-act="open"][data-id="${sid}"]`);
+    for (const tab of ['chrono', 'results', 'analysis', 'gpx', 'export', 'setup']) {
+      await a.click(`[data-act="tab"][data-id="${tab}"]`); await wait(tab === 'export' ? 1500 : 250);
+      ok((await a.textContent('#app')).length > 200 && errs.length === e0, `${sid === S.T ? 'timed' : 'trial'} session, tab ${tab}`);
+    }
+  }
+  ok(await F(a, () => !!self.__chrono.ui.pdf), 'PDF prepared in the Export tab');
+  await shot(a, 'a6-export', { fullPage: true });
+  // judging a trial passage: start, gates, finish → one 'trial' row in the database
+  await a.click('[data-act="tab"][data-id="chrono"]'); await wait(200);
+  const nT = await F(a, () => self.FAKE.tables.events.filter(e => e.type === 'trial').length);
+  await a.evaluate(() => { const A = self.__chrono.A, ui = self.__chrono.ui, r = self.__chrono.db.sessions.find(s => s.id === ui.sid).rider_ids[0];
+    A.topen({ id: r }); A.tgo({ id: r }); A.tstop({ id: r }); A.tgate({ id: r, i: '0' }); A.tfin({ id: r }); self.__chrono.render(); });
+  await wait(700);
+  ok((await F(a, () => self.FAKE.tables.events.filter(e => e.type === 'trial').length)) === nT + 1, 'trial passage judged and saved');
+  ok(errs.length === e0, 'no error while judging');
   // ---------- screen and sync accounts in the app ----------
   const sc1 = await open('ecran@x.fr'); await sc1.waitForURL(/screen\.html/, { timeout: 5000 }).catch(() => {}); ok(/screen\.html/.test(sc1.url()), 'screen account is sent to screen.html');
   const sy = await open('sync@x.fr'); await wait(1000); ok((await sy.textContent('body')).includes("agent du PC"), 'sync account refused in the app');

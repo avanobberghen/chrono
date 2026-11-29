@@ -1,19 +1,26 @@
-/* Shared by the app (app.js) and the result screen (screen.js): times and rankings, computed from the
-   event log only. Nothing here reads or writes storage, so both pages always rank the same way. */
+/* Shared by the app (js/) and the result screen (screen.js): times and rankings, computed from the
+   event log only. Nothing here reads or writes storage, so both pages always rank the same way.
+   Types (TapEvent, Run, ...) are described in types.d.ts. */
+/** @type {ChronoCore} */
 self.CHRONO_CORE = (() => {
 'use strict';
 
-// Taps cancelled by a 'void'. Undoing a correction voids its 'void' rows, which brings the original taps back.
+/** Taps cancelled by a 'void'. Undoing a correction voids its 'void' rows, which brings the original taps back.
+ * @param {TapEvent[]} evs @returns {Set<string>} ids of the cancelled taps */
 function voidedOf(evs) {
   const vs = evs.filter(e => e.type === 'void'), ids = new Set(vs.map(e => e.id)), undone = new Set(vs.filter(e => ids.has(e.target)).map(e => e.target));
   return new Set(vs.filter(e => !undone.has(e.id) && !ids.has(e.target)).map(e => e.target));
 }
 
-// Runs of a session. orph: taps received for a rider before their start (counted per rider).
+/** Runs of a session, in order of start.
+ * @param {TapEvent[]} evs the session's log, in any order
+ * @returns {{ runs: Run[], orph: Record<string, number> }} orph: per rider, taps received before their start */
 function runsOf(evs) {
   const voided = voidedOf(evs);
   const list = evs.filter(e => e.type !== 'void' && e.type !== 'trial' && !voided.has(e.id)).sort((a, b) => a.ts - b.ts);
-  const open = {}, runs = [], orph = {};
+  /** @type {Record<string, Run>} */ const open = {};
+  /** @type {Run[]} */ const runs = [];
+  /** @type {Record<string, number>} */ const orph = {};
   for (const e of list) {
     const o = open[e.rider_id];
     if (e.type === 'start') {
@@ -28,7 +35,8 @@ function runsOf(evs) {
   return { runs, orph };
 }
 
-// Timed ranking: each rider's best finished run, fastest first. last: the rider's latest finished run.
+/** Timed ranking: each rider's best finished run, fastest first (abandons and runs in progress are left out).
+ * @param {Run[]} runs @param {string[]} [ids] only these riders @returns {TimedRow[]} last: time of the latest finished run */
 function timedRank(runs, ids) {
   const keep = ids ? new Set(ids) : null, by = new Map();
   runs.forEach(x => { if (x.end == null || (keep && !keep.has(x.riderId))) return;
@@ -38,9 +46,10 @@ function timedRank(runs, ids) {
     .sort((a, b) => a.best - b.best);
 }
 
-// Trial: points of a passage (gates cleared)
+/** Trial: points of a passage (gates cleared). @param {{ g: [number, number][] }} d @returns {number} */
 const tpts = d => d.g.reduce((a, [p, ok]) => a + (ok ? p : 0), 0);
-// Finished trial passages of a session, corrections applied
+/** Finished trial passages of a session, corrections applied, in order of time.
+ * @param {TapEvent[]} evs @returns {TrialPassage[]} */
 function trialsOf(evs) {
   const voided = voidedOf(evs);
   const tr = evs.filter(e => e.type === 'trial' && e.data && !voided.has(e.id)), replaced = new Set(tr.map(e => e.target).filter(Boolean));
@@ -48,7 +57,8 @@ function trialsOf(evs) {
   return tr.filter(e => !replaced.has(e.id)).map(e => ({ id: e.id, orig: e.data.o || e.id, riderId: e.rider_id, ts: first.get(e.data.o) || e.ts, ...e.data, pts: tpts(e.data) }))
     .sort((a, b) => a.ts - b.ts);
 }
-// Trial ranking: all passages count. Most points, then fewest penalties, then the fastest.
+/** Trial ranking: all passages count. Most points, then fewest penalties, then the fastest.
+ * @param {TapEvent[]} evs @param {string[]} ids riders to rank (those without a passage are left out) @returns {TrialRow[]} */
 function trialRank(evs, ids) {
   const P = trialsOf(evs);
   return ids.map(r => { const ps = P.filter(x => x.riderId === r);
@@ -56,7 +66,8 @@ function trialRank(evs, ids) {
     .filter(x => x.n).sort((a, b) => b.pts - a.pts || a.pen - b.pen || a.ms - b.ms);
 }
 
-// 83450 → "1:23.45" (dec = 1: "1:23.4")
+/** 83450 → "1:23.45" (dec = 1: "1:23.4"); null → "–". Hundredths are cut, not rounded.
+ * @param {number | null | undefined} ms @param {number} [dec] @returns {string} */
 function fmt(ms, dec) {
   dec = dec == null ? 2 : dec; if (ms == null || isNaN(ms)) return '–'; ms = Math.max(0, ms);
   const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000, k = dec === 1 ? 10 : 100, f = Math.floor(s * k) / k;

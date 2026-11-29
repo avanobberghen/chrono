@@ -42,7 +42,7 @@ Riders' names and times are stored only in Supabase and are visible only to sign
 | `logo.png`, `icon-*.png`, `apple-touch-icon.png` | Your logo and home-screen icons |
 | `version.js` | App version: increase it after changing code (see "Updating") |
 | `lang/*.js` | Translations, one file per language |
-| `index.html`, `app.js`, `styles.css` | The app |
+| `index.html`, `js/*.js`, `styles.css` | The app (see "The app's code" below) |
 | `core.js` | Times and rankings, shared by the app and the result screen |
 | `screen.html`, `screen.js` | The result screen for a TV or a Raspberry Pi |
 | `sw.js`, `manifest.webmanifest` | Offline use, updates and home-screen install |
@@ -50,7 +50,32 @@ Riders' names and times are stored only in Supabase and are visible only to sign
 | `supabase/update-*.sql` | Database updates for installations made with an earlier version |
 | `.github/workflows/keepalive.yml` | Keeps the free Supabase project from pausing |
 | `.github/workflows/tests.yml`, `tests/` | Automatic tests, run by GitHub at every push (see "Tests") |
+| `types.d.ts`, `jsconfig.json` | Types of the data, for the JSDoc comments and the type check (never loaded by the browser) |
 | `docs/` | Screenshots for this README |
+
+### The app's code
+
+The app is written in plain JavaScript, without any build step: the browser runs the files as they are, so publishing a change is just a commit and a push. The code is split by subject in `js/`:
+
+| File | Contents |
+|---|---|
+| `js/base.js` | Settings, local storage (`db`), translations (`t()`), theme, helpers, screen state (`ui`) |
+| `js/log.js` | The event log: runs, lock rules, `emit()` to record a tap |
+| `js/sync.js` | Sending and receiving data (Supabase), realtime, server clock, sign-in |
+| `js/views.js` | Screens: sign-in, home, session, admin with the Live tab; Timing and Results tabs |
+| `js/trial.js` | Trial: zones, judging, results, trial analysis |
+| `js/gps.js` | GPS tracks, course, maps |
+| `js/pdf.js` | PDF export and the Export tab |
+| `js/analysis.js` | The Analysis tab |
+| `js/ui.js` | Pop-up sheets, rendering, messages, app updates |
+| `js/actions.js` | What buttons and forms do, `.csv` import and export |
+| `js/boot.js` | Start-up (loaded last) |
+
+`core.js` holds the time and ranking rules, shared with the result screen and covered by the unit tests.
+
+These are ordinary scripts, loaded in this order by `index.html`. They share one scope: a file can use what an earlier file declares, and a name must be declared only once (a test checks it). When you add a file: add it to `index.html` (before `boot.js`), to the list `OWN` in `sw.js`, and to `jsconfig.json`; the tests check the first two.
+
+**Types.** The data (sessions, riders, taps, runs, screens…) is described in `types.d.ts`, and the main functions say in a JSDoc comment what they take and return, e.g. `/** @param {Session} s */`. Editors such as VS Code use them for completion and show mistakes as you type; `npx -p typescript@6 tsc -p jsconfig.json` checks every file (GitHub does it at every push). Nothing is compiled: the comments are ignored by the browser.
 
 ---
 
@@ -359,7 +384,7 @@ Until it is run, the app keeps working but the new data is not saved (categories
 ### What to do after changing files
 
 - **`settings.js` or `config.js`**: just publish (commit and push). Phones detect the change themselves.
-- **Anything else** (`app.js`, `styles.css`, `index.html`, a file in `lang/`, the logo): also increase the number in `version.js`, e.g. `'1.1.0'` to `'1.1.1'`, then publish. Without this, phones keep the previous version until their copy refreshes on its own.
+- **Anything else** (a file in `js/`, `core.js`, `screen.js`, `styles.css`, `index.html`, a file in `lang/`, the logo): also increase the number in `version.js`, e.g. `'1.1.0'` to `'1.1.1'`, then publish. Without this, phones keep the previous version until their copy refreshes on its own.
 
 GitHub Pages takes about a minute to publish, and may serve the previous files for a few more minutes.
 
@@ -373,6 +398,7 @@ GitHub runs the tests at every push (`.github/workflows/tests.yml`). The result 
 |---|---|---|
 | `tests/unit/` | Times and rankings (`core.js`): undo, DNF, laps, trial corrections and ties, time format | `node --test tests/unit/*.test.js` (Node 18 or later, nothing to install) |
 | `tests/db/` | Database access rules, role by role: e.g. no tap in a locked session, a screen account changes nothing, an older ranking cannot replace a newer one. Also that `schema.sql` and the updates can be run again | `bash tests/db/run.sh` with a PostgreSQL server (it creates a database `chrono_test`) |
+| Types | Every JavaScript file against `types.d.ts` and the JSDoc comments | `npx -p typescript@6 tsc -p jsconfig.json` (downloads TypeScript the first time) |
 | `tests/e2e/` | The app and the result screen in a real browser, with a simulated Supabase: Live tab, locking, refused taps, every display of the screen, offline, local mode | Once: `cd tests && npm install && npx playwright install chromium`; then `npm run e2e` (`SHOTS=1 npm run e2e` saves screenshots in `tests/e2e/shots`) |
 
 When you change how times or rankings are computed, add a case to `tests/unit/core.test.js`; when you change an access rule in the SQL, add a line to `tests/db/run.sh`. The test files only hold invented names.

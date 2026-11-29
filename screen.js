@@ -6,7 +6,9 @@
 (() => {
 'use strict';
 
-const CFG = self.CHRONO_CONFIG || {}, CORE = self.CHRONO_CORE;
+/** @type {Partial<Window['CHRONO_CONFIG']>} */
+const CFG = self.CHRONO_CONFIG || {};
+const CORE = self.CHRONO_CORE;
 try { if (CFG.SUPABASE_URL) CFG.SUPABASE_URL = new URL(String(CFG.SUPABASE_URL).trim()).origin; } catch (e) {}
 const SET = Object.assign({ appName: 'Chrono', clubName: '', logo: '', language: 'auto', languages: ['en'], dark: {} }, self.CHRONO_SETTINGS || {});
 const Q = new URLSearchParams(location.search);
@@ -40,6 +42,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const hhmm = (d, sec) => { try { return new Date(d).toLocaleTimeString(LOC, sec ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
 const byNat = (a, b) => String(a).localeCompare(String(b), LOC, { numeric: true, sensitivity: 'base' });
 const mmss = ms => { const v = Math.max(0, Math.round(ms / 1000)); return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); };
+/** @type {(id: string) => any} */
 const $ = id => document.getElementById(id);
 const root = $('scr');
 
@@ -149,7 +152,7 @@ function draw() {
     <table><thead><tr>${x.columns.map((c, i) => `<th class="${kind[i]}">${esc(c)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr class="${r.fresh ? 'fresh' : ''}">${r.c.map((c, i) => `<td class="${kind[i] || ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${x.columns.length}">${esc(t('scr.noResults'))}</td></tr>`}</tbody></table></main>
     ${S.length > 1 ? `<div class="pager">${S.map((_, i) => `<i class="${i === slide ? 'on' : ''}"></i>`).join('')}</div>` : ''}${foot(m)}</div>`;
-  root.dataset.rotate = m.rotate;
+  root.dataset.rotate = String(m.rotate);
 }
 function loginView() {
   return `<form class="center login" id="login">${logo('big')}<h1>${esc(t('scr.title'))}</h1><p class="muted">${esc(t('scr.loginHelp', { id: SCREEN }))}</p>
@@ -170,7 +173,7 @@ function tick() {
 async function pollLocal() {
   try {
     const res = await fetch(FILE + (FILE.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error(res.status);
+    if (!res.ok) throw new Error(String(res.status));
     const j = await res.json(); online = true;
     if (JSON.stringify(j) !== JSON.stringify(st.local)) { st.local = j; st.at = Date.now(); }
   } catch (e) { online = false; }
@@ -263,7 +266,7 @@ async function startCloud() {
   self.addEventListener('offline', () => { online = false; lastSig = ''; tick(); });
 }
 
-document.addEventListener('submit', async e => {
+document.addEventListener('submit', async (/** @type {any} */ e) => {
   if (e.target.id !== 'login') return; e.preventDefault();
   const email = $('l-mail').value.trim().toLowerCase(), password = $('l-pass').value; LS.set('mail', email);
   busy = true; loginErr = ''; draw();
@@ -271,7 +274,7 @@ document.addEventListener('submit', async e => {
   catch (err) { loginErr = t('scr.offline'); }
   busy = false; if (phase === 'login') draw();
 });
-document.addEventListener('click', e => { if (e.target.id === 'out' && sb) sb.auth.signOut(); });
+document.addEventListener('click', (/** @type {any} */ e) => { if (e.target.id === 'out' && sb) sb.auth.signOut(); });
 // Hide the mouse pointer; double-click for full screen
 let idleT = null;
 document.addEventListener('mousemove', () => { document.body.classList.remove('nocursor'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('nocursor'), 3000); });

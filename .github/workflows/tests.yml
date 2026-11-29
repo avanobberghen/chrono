@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 jobs:
   unit:
-    name: Rankings (core.js) and syntax
+    name: Rankings (core.js), files, syntax and types
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -15,9 +15,11 @@ jobs:
         with:
           node-version: 22
       - name: Syntax of every script
-        run: for f in *.js lang/*.js; do node --check "$f" || exit 1; done
+        run: for f in *.js js/*.js lang/*.js; do node --check "$f" || exit 1; done
       - name: Unit tests
         run: node --test tests/unit/*.test.js
+      - name: Types (JSDoc, types.d.ts)
+        run: npx --yes -p typescript@6 tsc -p jsconfig.json
 
   database:
     name: Database access rules

@@ -1,0 +1,14 @@
+{
+  "//": "Type checking of the JavaScript files with the JSDoc comments and types.d.ts. No build: the browser runs the files as they are. Check: npx -p typescript@6 tsc -p jsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "skipLibCheck": true,
+    "strict": false
+  },
+  "files": ["types.d.ts", "core.js", "js/base.js", "js/log.js", "js/sync.js", "js/views.js", "js/trial.js", "js/gps.js", "js/pdf.js", "js/analysis.js", "js/ui.js", "js/actions.js", "js/boot.js", "screen.js"]
+}
