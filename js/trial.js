@@ -72,7 +72,7 @@ function trialView(s) {
       : `<div class="tclock ${l.st === 'run' ? 'on' : ''}"><b data-tleft="${r}">${mmss(l.z.time - elapsed(l))}</b><small>${t('trial.left')}</small></div>`;
     const btns = ready ? `<button class="act go" data-act="tgo" data-id="${r}">${t('btn.start')}</button><button class="ghost" data-act="tcancel" data-id="${r}">${t('common.cancel')}</button>`
       : l.st === 'run' ? `<button class="act stop" data-act="tstop" data-id="${r}">${t('btn.stop')}</button>`
-      : l.st === 'stop' ? `<button class="act go" data-act="tgo" data-id="${r}">${t('btn.start')}</button><button class="act lap" data-act="tpause" data-id="${r}">${t('trial.pause')}</button><button class="act stop" data-act="tfin" data-id="${r}">${t('btn.finish')}</button>`
+      : l.st === 'stop' ? `<button class="act go" data-act="tgo" data-id="${r}">${t('trial.resume')}</button><button class="act lap" data-act="tpause" data-id="${r}">${t('trial.pause')}</button><button class="act stop" data-act="tfin" data-id="${r}">${t('btn.finish')}</button>`
       : `<button class="act stop" data-act="tfin" data-id="${r}">${t('btn.finish')}</button>`;
     return `<li class="tcard"><div class="thead"><div class="who"><b>${esc(rname(r))}</b><small>${mine.length ? sum : ''}</small></div>${clock}</div>${zone}
       ${gatesHtml(l.z.gates, l.gates, 'tgate', r, ready)}
