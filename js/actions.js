@@ -211,6 +211,7 @@ function importRiders(rows) {
 const csvRows = txt => txt.replace(/^﻿/, '').split(/\r?\n/).map(l => l.split(/[;,\t]/).map(c => c.trim().replace(/^"|"$/g, ''))).filter(r => r[0] && !/^(name|nom|prénom|prenom|vorname)$/i.test(r[0]));
 document.addEventListener('change', (/** @type {any} */ e) => {
   if (layoutChange(e.target)) return;   // a field of the layout editor (layouts.js)
+  if (/^sc-.+-lay$/.test(e.target.id)) { const c = e.target.closest('.scr'); if (c) c.classList.toggle('has-lay', !!e.target.value); return; }   // a layout replaces the simple display: hide its fields
   const id = e.target.id, s = cur();
   if (e.target.dataset && e.target.dataset.opt) { ui.exp[e.target.dataset.opt] = e.target.checked; render(); return; }
   if (e.target.dataset && e.target.dataset.z && e.target.dataset.f) { trialChange(e.target); return; }

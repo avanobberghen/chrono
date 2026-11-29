@@ -85,17 +85,18 @@ function liveView() {
   // Settings on a grid: 3 columns on a computer, 2 on a phone; what applies without a layout comes last
   const card = sc => { const o = sc.options || {}, id = sc.id, opts = ss.filter(x => !x.archived || x.id === sc.session_id);
     const f = (label, html, cls) => `<label class="field${cls ? ' ' + cls : ''}">${label}${html}</label>`;
-    return `<div class="zcard scr"><div class="shead"><div class="grow"><b>${esc(sc.name)}</b><span class="tag ${sc.live ? 'onair' : ''}">${t(sc.live ? 'live.onAir' : 'live.offAir')}</span><small>${esc(id)} · ${t(`lay.o.${sc.orientation || 'landscape'}`)}</small></div>
+    return `<div class="zcard scr${sc.layout_id ? ' has-lay' : ''}"><div class="shead"><div class="grow"><b>${esc(sc.name)}</b><span class="tag ${sc.live ? 'onair' : ''}">${t(sc.live ? 'live.onAir' : 'live.offAir')}</span><small>${esc(id)} · ${t(`lay.o.${sc.orientation || 'landscape'}`)}</small></div>
       <div class="sact"><button class="${sc.live ? 'ghost' : 'primary'}" data-act="scrlive" data-id="${id}">${t(sc.live ? 'live.cut' : 'live.publish')}</button>${sc.live ? `<button class="primary" data-act="scrsave" data-id="${id}">${t('live.update')}</button>` : ''}</div></div>
     <div class="fgrid">
       ${f(t('live.session'), sel(`sc-${id}-sid`, opt('', t('live.noSession')) + opts.map(x => opt(x.id, `${esc(x.name)} · ${fDate(x.date)}${sealed(x) ? ' · ' + t('seal.tag') : ''}`, x.id === sc.session_id)).join('')), 's2')}
       ${f(t('lay.orientation'), sel(`sc-${id}-ori`, ['landscape', 'portrait'].map(x => opt(x, t('lay.o.' + x), (sc.orientation || 'landscape') === x)).join('')))}
       ${f(t('lay.layout'), sel(`sc-${id}-lay`, opt('', t('lay.noLayout')) + db.layouts.map(L => opt(L.id, `${esc(L.name)} · ${t('lay.o.' + L.orientation)}${L.kind ? ' · ' + t('kind.' + L.kind) : ''}`, L.id === sc.layout_id)).join('')), 's2')}
-      ${f(t('live.rotate'), `<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}">`)}
-      ${f(t('live.viewNoLayout'), sel(`sc-${id}-view`, VIEWS.map(v => opt(v, t('live.view.' + v), v === sc.view)).join('')))}
-      ${f(t('cat.label'), sel(`sc-${id}-cat`, opt('', t('cat.all')) + [...new Set([...cats, o.category].filter(Boolean))].map(c => opt(c, esc(c), c === o.category)).join('')))}
-      ${f(t('live.message'), `<input id="sc-${id}-msg" value="${esc(o.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}">`, 'sm2')}
+      ${f(`<span title="${esc(t('live.rotateHelp'))}">${t('live.rotate')}</span>`, `<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}" aria-describedby="sc-${id}-roth">`)}
+      ${f(t('live.viewNoLayout'), sel(`sc-${id}-view`, VIEWS.map(v => opt(v, t('live.view.' + v), v === sc.view)).join('')), 'nolay')}
+      ${f(t('cat.label'), sel(`sc-${id}-cat`, opt('', t('cat.all')) + [...new Set([...cats, o.category].filter(Boolean))].map(c => opt(c, esc(c), c === o.category)).join('')), 'nolay')}
+      ${f(t('live.message'), `<input id="sc-${id}-msg" value="${esc(o.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}">`, 'sm2 nolay')}
     </div>
+    <div class="note" id="sc-${id}-roth">${t('live.rotateHelp')}</div>
     <div class="sfoot2"><a class="ghost navlink" href="${esc(screenUrl(id))}" target="_blank" rel="noopener">${t('live.open')}</a><button class="ghost" data-act="scrcopy" data-id="${id}">${t('live.copyLink')}</button>
       <span class="grow"></span><button class="ghost danger" data-act="scrdel" data-id="${id}">${t(ui.scrDel === id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`; };
   return `<div class="note">${t('live.help')}</div>

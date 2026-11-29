@@ -364,3 +364,4 @@ body.desk .v-admin form.addscr{max-width:none}
 .fgrid .field{justify-content:flex-end}   /* fields of a row line up even when a label takes two lines */
 .fgrid .sm2{grid-column:span 2}
 body.desk .fgrid .sm2{grid-column:auto}
+.scr.has-lay .nolay{display:none}   /* with a display layout, the simple display's settings do not apply */

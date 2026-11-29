@@ -409,7 +409,7 @@ self.CHRONO_LANGS.fr = {
   'live.view.last': "Dernières arrivées",
   'live.view.rotation': "Toutes les catégories, en alternance",
   'live.view.message': "Message seul",
-  'live.rotate': "Changement de page (s)",
+  'live.rotate': "Défilement des pages (s)",
   'live.message': "Message (bandeau)",
   'live.messageHint': "ex. Remise des prix à 16 h",
   'live.publish': "Diffuser",
@@ -528,5 +528,6 @@ self.CHRONO_LANGS.fr = {
   'lay.wrongKind': "Le modèle « {name} » est prévu pour une session de type {kind} : choisissez une autre session ou un autre modèle.",
   'scr.preview': "aperçu du modèle",
   'scr.noTable': "Pas de classement « {name} » dans le classement publié",
-  'live.screenNamePh': "ex. TV buvette"
+  'live.screenNamePh': "ex. TV buvette",
+  'live.rotateHelp': "Quand un classement est trop long pour l'écran, il est découpé en pages qui changent toutes les N secondes (aussi d'une catégorie à l'autre dans l'affichage « Toutes les catégories »)."
 };

@@ -534,5 +534,6 @@ self.CHRONO_LANGS.en = {
   'lay.wrongKind': "The layout \"{name}\" is made for a {kind} session: choose another session or another layout.",
   'scr.preview': "layout preview",
   'scr.noTable': "No table \"{name}\" in the published ranking",
-  'live.screenNamePh': "e.g. TV at the bar"
+  'live.screenNamePh': "e.g. TV at the bar",
+  'live.rotateHelp': "When a ranking is too long for the screen, it is cut into pages that change every N seconds (also from one category to the next with \"Every category, in turn\")."
 };

@@ -155,6 +155,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await d.selectOption('#sc-ecran1-lay', S.LAYOUT); await d.selectOption('#sc-ecran1-ori', 'landscape'); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);
   ok((await F(d, () => self.FAKE.tables.screens[0].layout_id)) !== S.LAYOUT && (await d.textContent('.toast')).toLowerCase().includes('vertical'), 'portrait layout refused on a landscape screen');
   await d.selectOption('#sc-ecran1-ori', 'portrait'); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(400);
+  ok(await d.$eval('#sc-ecran1-view', el => el.offsetParent === null) && await d.$eval('#sc-ecran1-msg', el => el.offsetParent === null) && await d.$eval('#sc-ecran1-rot', el => el.offsetParent !== null), 'with a layout: simple display settings hidden, page change kept');
   const scr1 = await F(d, () => self.FAKE.tables.screens[0]); ok(scr1.layout_id === S.LAYOUT && scr1.orientation === 'portrait', 'screen gets the layout and the portrait orientation');
   const lid = saved.id; await d.selectOption('#sc-ecran1-lay', lid); await d.selectOption('#sc-ecran1-sid', S.T); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);
   ok((await d.textContent('.toast')).includes('Trial'), 'trial layout refused for a timed session');
