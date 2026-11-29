@@ -31,12 +31,12 @@ const V = {
     <h2>${t('home.upcoming')}</h2><ul class="${lst}">${up.map(card).join('') || `<li class="hint">${t('home.noUpcoming')}</li>`}</ul>
     <h2>${t('home.past')}</h2><ul class="${lst}">${past.map(card).join('') || `<li class="hint">${t('home.noPast')}</li>`}</ul>
     ${arch.length ? `<div class="tools"><button class="ghost" data-act="arch">${t(ui.showArch ? 'home.hideArchived' : 'home.showArchived', { n: arch.length })}</button></div>${ui.showArch ? `<ul class="${lst}">${arch.map(card).join('')}</ul>` : ''}` : ''}`;
-    return `<header class="bar"><div class="brand">${logoImg('')}<h1>${esc(SET.appName)}<small>${esc([SET.clubName, db.me ? db.me.name : ''].filter(Boolean).join(' · '))}</small></h1></div>${isAdmin() ? `<button class="ghost" data-act="admin">${t('home.admin')}</button>` : ''}<button class="ghost" data-act="logout">${t('home.signOut')}</button></header>
+    return `<header class="bar"><div class="brand">${logoImg('')}<h1>${esc(SET.appName)}<small>${esc([SET.clubName, db.me ? db.me.name : ''].filter(Boolean).join(' · '))}</small></h1></div>${profTop()}</header>
     <div class="tools"><button class="net ${c}" data-net data-act="sync"><i></i>${esc(lab)}</button></div>
     <h2>${t('home.upcoming')}</h2><ul class="list">${up.map(card).join('') || `<li class="hint">${t('home.noUpcoming')}</li>`}</ul>
     <h2>${t('home.past')}</h2><ul class="list">${past.map(card).join('') || `<li class="hint">${t('home.noPast')}</li>`}</ul>
     ${arch.length ? `<div class="tools"><button class="ghost" data-act="arch">${t(ui.showArch ? 'home.hideArchived' : 'home.showArchived', { n: arch.length })}</button></div>${ui.showArch ? `<ul class="list">${arch.map(card).join('')}</ul>` : ''}` : ''}
-    ${footer()}<button class="fab" data-act="new" aria-label="${t('home.newSession')}">+</button>`;
+    <button class="fab" data-act="new" aria-label="${t('home.newSession')}">+</button>`;
   },
   session() {
     const s = cur(), P = postsOf(s), isTrial = kindOf(s) === 'trial';
@@ -44,7 +44,7 @@ const V = {
     const T = [['chrono', isTrial ? t('post.trial') : t('tab.chrono')], ['results', t('tab.results')], ['analysis', t('tab.analysis')], ['gpx', t('tab.gpx')], ['export', t('tab.export')], ['setup', t('tab.setup')]], [c, lab] = netLabel();
     const top = usesShell() ? `<nav class="crumbs"><button class="linkish" data-act="home">${t('side.sessions')}</button><span>›</span><span>${esc(s.name)}</span></nav>`
       : `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button><span style="flex:1"></span>
-      <button class="net ${c}" data-net data-act="sync"><i></i>${esc(lab)}</button></header>`;
+      <button class="net ${c}" data-net data-act="sync"><i></i>${esc(lab)}</button>${profTop()}</header>`;
     return `${top}
     <header class="bar" style="padding-top:0"><h1>${esc(s.name)}${kindTag(s)}${sealTag(s)}<small>${fDate(s.date)} · ${nRiders(s.rider_ids.length)}${s.archived ? ' · ' + t('session.archived') : ''}</small></h1></header>
     <div class="tabs" role="tablist">${T.map(([k, l]) => `<button role="tab" aria-selected="${ui.tab === k}" data-act="tab" data-id="${k}">${l}</button>`).join('')}</div>
@@ -53,7 +53,7 @@ const V = {
   admin() {
     const y = ui.adminTab === 'youth', lv = ui.adminTab === 'live', riders = db.riders.filter(r => r.active !== false).sort((a, b) => a.name.localeCompare(b.name, LOC));
     const W = usesShell(), sub = { youth: 'side.riders', coach: 'side.coaches', live: 'side.live' }[ui.adminTab] || 'admin.title';
-    return `${W ? `<header class="page"><h1>${t(sub)}${ui.adminTab === 'live' ? '' : `<small>${t('admin.subtitle')}</small>`}</h1></header>` : `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button></header>
+    return `${W ? `<header class="page"><h1>${t(sub)}${ui.adminTab === 'live' ? '' : `<small>${t('admin.subtitle')}</small>`}</h1></header>` : `<header class="bar"><button class="back" data-act="home">‹ ${t('session.back')}</button><span style="flex:1"></span>${profTop()}</header>
     <header class="bar" style="padding-top:0"><h1>${t('admin.title')}<small>${t('admin.subtitle')}</small></h1></header>`}
     <div class="tabs ${W ? 'hidden' : ''}" role="tablist"><button role="tab" aria-selected="${y}" data-act="atab" data-id="youth">${t('admin.ridersTab', { n: riders.length })}</button><button role="tab" aria-selected="${ui.adminTab === 'coach'}" data-act="atab" data-id="coach">${t('admin.coachesTab', { n: db.coaches.length })}</button><button role="tab" aria-selected="${lv}" data-act="atab" data-id="live">${t('live.tab')}</button></div>
     ${lv ? liveView() : y ? `<form class="inline" data-form="youth"><input id="new-youth" placeholder="${t('admin.fullName')}" autocomplete="off" required><input id="new-grp" placeholder="${t('admin.group')}" autocomplete="off" list="grp-list" style="flex:0 1 96px"><input id="new-cat" placeholder="${t('cat.label')}" autocomplete="off" list="cat-list" style="flex:0 1 84px"><button class="primary" type="submit">${t('common.add')}</button></form>

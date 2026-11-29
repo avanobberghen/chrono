@@ -474,5 +474,6 @@ self.CHRONO_LANGS.fr = {
   'side.admin': "Administration",
   'side.riders': "Coureurs",
   'side.coaches': "Encadrants",
-  'side.live': "Écrans (Live)"
+  'side.live': "Écrans (Live)",
+  'side.profile': "Profil de {name}"
 };

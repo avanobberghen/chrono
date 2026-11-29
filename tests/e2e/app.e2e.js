@@ -19,7 +19,13 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const F = (p, f) => p.evaluate(f);
   // ---------- admin: Live tab ----------
   const a = await open('admin@x.fr');
-  await a.waitForSelector('.fab'); await a.click('[data-act="admin"]'); await a.click('[data-act="atab"][data-id="live"]');
+  await a.waitForSelector('.fab'); await a.click('[data-act="prof"]');
+  ok((await a.$$('.pmenu [data-act="go"]')).length === 3 && (await a.$('.pmenu [data-act="logout"]')) !== null, 'phone: profile menu with the administration and sign-out');
+  await shot(a, 'a0-phone-profile');
+  await a.click('body', { position: { x: 30, y: 600 } }); await wait(100); ok((await a.$('.pmenu')) === null, 'phone: a tap outside closes the profile menu');
+  await a.click('[data-act="prof"]'); await a.click('.pmenu [data-act="go"][data-id="coach"]'); await wait(200);
+  ok((await a.$('.tabs [aria-selected="true"][data-id="coach"]')) !== null && (await a.$('.pmenu')) === null, 'phone: admin page from the profile menu');
+  await a.click('[data-act="atab"][data-id="live"]');
   await a.waitForSelector('.zcard.scr'); await shot(a, 'a1-live', { fullPage: true });
   ok(await a.$eval('#sc-ecran1-sid', e => e.value) === S.T, 'Live tab shows the screen with its session');
   await a.selectOption('#sc-ecran1-view', 'rotation'); await a.fill('#sc-ecran1-rot', '6'); await a.fill('#sc-ecran1-msg', 'Podium à 16 h');
@@ -56,7 +62,9 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await a.click('[data-act="tab"][data-id="chrono"]'); ok((await a.$$('.act.go')).length > 0, 'Start buttons back after unlock');
   // ---------- coach: normal taps still work ----------
   const c = await open('coach@x.fr');
-  await c.waitForSelector('.fab'); ok(!(await c.$('[data-act="admin"]')), 'coach has no Admin button');
+  await c.waitForSelector('.fab'); await c.click('[data-act="prof"]');
+  ok((await c.$$('.pmenu [data-act="go"]')).length === 0 && (await c.$('.pmenu [data-act="logout"]')) !== null, 'coach: profile menu without administration');
+  await c.click('[data-act="prof"]');
   await c.click(`[data-act="open"][data-id="${S.T}"]`); await c.waitForSelector('.act.go');
   const n0 = await F(c, () => self.FAKE.tables.events.length);
   await c.click('.act.go'); await wait(600);

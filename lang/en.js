@@ -480,5 +480,6 @@ self.CHRONO_LANGS.en = {
   'side.admin': "Administration",
   'side.riders': "Riders",
   'side.coaches': "Coaches",
-  'side.live': "Screens (Live)"
+  'side.live': "Screens (Live)",
+  'side.profile': "Profile of {name}"
 };

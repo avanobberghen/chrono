@@ -309,3 +309,9 @@ body.desk .gobar{left:272px}
 .line .linkrow{color:var(--ink)}   /* rider names in Admin: not in the red of the Remove button */
 .main .plot{max-width:640px}   /* charts are drawn for a phone width: keep their text at a readable size */
 .prof>.ico{transform:rotate(180deg)}   /* the profile menu opens upwards */
+/* 1.14: profile button at the top right on a phone (js/shell.js, profTop) */
+.pwrap.top{flex:none}
+.prof.mini{width:auto;padding:2px;border-radius:50%}.prof.mini .ava{width:44px;height:44px}
+.pwrap.top .pmenu{top:calc(100% + 6px);bottom:auto;left:auto;right:0;width:min(300px,calc(100vw - 32px))}
+.pgroup{font:700 11px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+.psep{height:1px;background:var(--line);margin:4px 0}

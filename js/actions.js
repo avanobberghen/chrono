@@ -173,7 +173,9 @@ const release = () => setTimeout(() => { holding = false; if (dirty && !typing()
 document.addEventListener('pointerup', release, true); document.addEventListener('pointercancel', release, true);
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing() && !holding) { dirty = false; render(); } }, 120));
 document.addEventListener('click', (/** @type {any} */ e) => {
-  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const el = e.target.closest('[data-act]');
+  if (!el && ui.prof && !e.target.closest('.pmenu')) { ui.prof = false; render(); return; }   // a tap outside closes the profile menu
+  if (!el || el.disabled) return;
   const act = el.dataset.act; if (act !== 'prof') ui.prof = false;
   const r = A[act](el.dataset); dirty = false;
   if (!(r && r.then) && act !== 'pdfshare' && act !== 'pdfdown') render();

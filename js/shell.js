@@ -27,19 +27,29 @@ const ICONS = {
 };
 const icon = k => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
 
+/** The profile menu: account, (on a phone) the administration, language, update, version, sign-out.
+ * @param {boolean} withAdmin add the administration pages (phone: there is no side menu) @returns {string} */
+function profMenu(withAdmin) {
+  const me = db.me, langs = SET.languages.filter(k => LANGS[k]);
+  const go = (id, ico, label) => `<button class="pline" role="menuitem" data-act="go" data-id="${id}">${icon(ico)}${label}</button>`;
+  return `<div class="pmenu" role="menu">
+      <div class="phead"><b>${esc(me.name)}</b><small>${esc(me.email)} · ${t(me.role === 'admin' ? 'role.admin' : 'role.coach')}</small></div>
+      ${withAdmin && isAdmin() ? `<div class="pgroup">${t('side.admin')}</div>${go('youth', 'riders', t('side.riders'))}${go('coach', 'coaches', t('side.coaches'))}${go('live', 'live', t('side.live'))}<div class="psep"></div>` : ''}
+      ${langs.length > 1 ? `<label class="pline">${t('footer.language')}<select id="lang-pick">${langs.map(k => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${esc(LANGS[k]._name || k)}</option>`).join('')}</select></label>` : ''}
+      <button class="pline" role="menuitem" data-act="checkupdate">${icon('refresh')}${t('footer.checkUpdate')}</button>
+      ${VERSION ? `<div class="pline muted">${t('footer.version', { v: esc(VERSION) })}</div>` : ''}
+      <button class="pline danger" role="menuitem" data-act="logout">${icon('logout')}${t('home.signOut')}</button></div>`;
+}
+/** Phone layout: the round profile button at the top right of the page, with its menu. */
+const profTop = () => db.me ? `<div class="pwrap top"><button class="prof mini" data-act="prof" aria-haspopup="menu" aria-expanded="${!!ui.prof}" aria-label="${esc(t('side.profile', { name: db.me.name }))}"><span class="ava">${esc(initials(db.me.name))}</span></button>${ui.prof ? profMenu(true) : ''}</div>` : '';
+
 /** The page with the side menu around it. @param {string} page the view's HTML */
 function shell(page) {
   const me = db.me, td = today(), [c, lab] = netLabel();
   const soon = db.sessions.filter(s => !s.archived && s.date >= td).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : byNat(a.name, b.name)).slice(0, 6);
   const on = (v, tab) => ui.view === v && (!tab || ui.adminTab === tab) ? ' on' : '';
   const item = (act, id, ico, label, cls, extra) => `<button class="nav${cls}" data-act="${act}" data-id="${id}"${cls.includes('on') ? ' aria-current="page"' : ''}>${icon(ico)}<span>${label}</span>${extra || ''}</button>`;
-  const langs = SET.languages.filter(k => LANGS[k]);
-  const menu = ui.prof ? `<div class="pmenu" role="menu">
-      <div class="phead"><b>${esc(me.name)}</b><small>${esc(me.email)}</small></div>
-      ${langs.length > 1 ? `<label class="pline">${t('footer.language')}<select id="lang-pick">${langs.map(k => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${esc(LANGS[k]._name || k)}</option>`).join('')}</select></label>` : ''}
-      <button class="pline" role="menuitem" data-act="checkupdate">${icon('refresh')}${t('footer.checkUpdate')}</button>
-      ${VERSION ? `<div class="pline muted">${t('footer.version', { v: esc(VERSION) })}</div>` : ''}
-      <button class="pline danger" role="menuitem" data-act="logout">${icon('logout')}${t('home.signOut')}</button></div>` : '';
+  const menu = ui.prof ? profMenu(false) : '';
   const onAir = db.screens.filter(x => x.live).length;
   return `<div class="shell"><aside class="side" aria-label="${t('side.menu')}">
     <button class="sbrand" data-act="go" data-id="home">${logoImg('')}<span><b>${esc(SET.appName)}</b><small>${esc(SET.clubName)}</small></span></button>
