@@ -1,0 +1,84 @@
+// Browser test of the app (index.html): Live tab, locking, special accounts, with a simulated Supabase (fake-supabase.js). Run: node tests/e2e/app.e2e.js
+const fs = require('fs'), path = require('path'), seed = require('./seed');
+const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers');
+(async () => {
+  const { server, base: BASE } = await serve(), browser = await launch();
+  const now = Date.now(), S = seed(now), errs = [];
+  async function open(email, opts = {}) {
+    const ctx = await browser.newContext({ viewport: { width: 420, height: 900 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block' });
+    await ctx.route(/supabase-js/, r => r.fulfill({ contentType: 'application/javascript', body: FAKE }));
+    const tables = JSON.parse(JSON.stringify(S.tables)); if (opts.mutate) opts.mutate(tables);
+    const page = await ctx.newPage(); page.on('pageerror', e => errs.push(e.message));
+    await page.addInitScript(([tables, accounts, email, ls, rules]) => {
+      if (!self.FAKE) self.FAKE = { tables, accounts, user: email ? { id: accounts[email].id, email } : null };
+      if (ls && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); Object.entries(ls).forEach(([k, v]) => localStorage.setItem('chrono:' + k, JSON.stringify(v))); }
+      if (rules) self.FAKE.rules = { 'events:upsert': q => q.rows.some(r => (self.FAKE.tables.sessions.find(s => s.id === r.session_id) || {}).locked) ? { code: '42501', message: 'new row violates row-level security policy for table "events"' } : null };
+    }, [tables, S.accounts, email, opts.ls || null, !!opts.rules]);
+    await page.goto(BASE + 'index.html'); return page;
+  }
+  const F = (p, f) => p.evaluate(f);
+  // ---------- admin: Live tab ----------
+  const a = await open('admin@x.fr');
+  await a.waitForSelector('.fab'); await a.click('[data-act="admin"]'); await a.click('[data-act="atab"][data-id="live"]');
+  await a.waitForSelector('.zcard.scr'); await shot(a, 'a1-live', { fullPage: true });
+  ok(await a.$eval('#sc-ecran1-sid', e => e.value) === S.T, 'Live tab shows the screen with its session');
+  await a.selectOption('#sc-ecran1-view', 'rotation'); await a.fill('#sc-ecran1-rot', '6'); await a.fill('#sc-ecran1-msg', 'Podium à 16 h');
+  await a.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(400);
+  let sc = await F(a, () => self.FAKE.tables.screens[0]);
+  ok(sc.view === 'rotation' && sc.options.rotate_s === 6 && sc.options.message === 'Podium à 16 h' && sc.live, 'update saved: ' + JSON.stringify(sc.options));
+  await a.click('[data-act="scrlive"][data-id="ecran1"]'); await wait(400);
+  ok((await F(a, () => self.FAKE.tables.screens[0].live)) === false, 'cut the screen');
+  ok((await a.textContent('.zcard.scr .tag')) === 'Logo', 'tag shows Logo');
+  await a.selectOption('#sc-ecran1-sid', S.K); await a.selectOption('#sc-ecran1-view', 'general');
+  await a.click('[data-act="scrlive"][data-id="ecran1"]'); await wait(400);
+  sc = await F(a, () => self.FAKE.tables.screens[0]); ok(sc.live && sc.session_id === S.K && sc.view === 'general', 'put trial session on air');
+  await a.fill('#ns-id', 'Bad id'); await a.fill('#ns-name', 'X'); await a.click('form[data-form="screen"] button');
+  await wait(200); ok((await F(a, () => self.FAKE.tables.screens.length)) === 1, 'invalid id refused');
+  await a.fill('#ns-id', 'ecran2'); await a.fill('#ns-name', 'Vidéoprojecteur'); await a.click('form[data-form="screen"] button'); await wait(400);
+  ok((await a.$$('.zcard.scr')).length === 2, 'screen added');
+  await a.click('[data-act="scrdel"][data-id="ecran2"]'); await wait(100);
+  ok((await a.textContent('[data-act="scrdel"][data-id="ecran2"]')).includes('Confirmer'), 'delete asks confirmation');
+  await a.click('[data-act="scrdel"][data-id="ecran2"]'); await wait(400);
+  ok((await F(a, () => self.FAKE.tables.screens.length)) === 1, 'screen deleted');
+  await shot(a, 'a2-live-after', { fullPage: true });
+  // ---------- admin: lock a session ----------
+  await a.click('[data-act="home"]'); await a.click(`[data-act="open"][data-id="${S.T}"]`); await a.click('[data-act="tab"][data-id="setup"]');
+  await a.waitForSelector('[data-act="seal"]'); await a.click('[data-act="seal"]'); await wait(500);
+  ok((await F(a, () => self.FAKE.tables.sessions[0].locked)) === true, 'lock saved in the database');
+  ok((await a.textContent('h1')).includes('Verrouillée'), 'locked tag in the header');
+  await shot(a, 'a3-setup-locked', { fullPage: true });
+  await a.click('[data-act="tab"][data-id="chrono"]');
+  ok((await a.$$('.act.go')).length === 0 && (await a.textContent('.hint.lock')).includes('verrouillée'), 'no Start buttons, banner shown');
+  await shot(a, 'a4-chrono-locked');
+  await a.click(`[data-act="tab"][data-id="results"]`); ok((await a.$$('[data-act="runedit"]')).length === 0, 'results not editable while locked');
+  await a.click('[data-act="tab"][data-id="setup"]'); await a.click('[data-act="seal"]'); await wait(500);
+  ok((await F(a, () => self.FAKE.tables.sessions[0].locked)) === false, 'unlock saved');
+  await a.click('[data-act="tab"][data-id="chrono"]'); ok((await a.$$('.act.go')).length > 0, 'Start buttons back after unlock');
+  // ---------- coach: normal taps still work ----------
+  const c = await open('coach@x.fr');
+  await c.waitForSelector('.fab'); ok(!(await c.$('[data-act="admin"]')), 'coach has no Admin button');
+  await c.click(`[data-act="open"][data-id="${S.T}"]`); await c.waitForSelector('.act.go');
+  const n0 = await F(c, () => self.FAKE.tables.events.length);
+  await c.click('.act.go'); await wait(600);
+  ok((await F(c, () => self.FAKE.tables.events.length)) === n0 + 1, 'coach tap reaches the database');
+  await c.click('[data-act="tab"][data-id="setup"]'); ok(!(await c.$('[data-act="seal"]')), 'coach has no lock button');
+  // lock arrives from the admin while the coach is in the session
+  await F(c, () => { self.FAKE.update('sessions', self.FAKE.tables.sessions[0].id, { locked: true }); }); await wait(1200);
+  await c.click('[data-act="tab"][data-id="chrono"]');
+  ok((await c.$$('.act.go')).length === 0, 'coach sees the lock in real time (no Start)');
+  // ---------- coach offline taps refused after a lock ----------
+  const ev = { id: 'off-1', session_id: S.T, rider_id: S.riders[0].id, type: 'start', ts: now - 1000, target: null };
+  const c2 = await open('coach@x.fr', { rules: true, mutate: t => { t.sessions[0].locked = true; },
+    ls: { me: { id: S.accounts['coach@x.fr'].id, email: 'coach@x.fr', name: 'Coach', role: 'coach' }, outbox: [{ k: 'ins', t: 'events', row: ev }], events: { [S.T]: [ev] }, sessions: S.tables.sessions.map(s => ({ ...s, locked: false })) } });
+  await c2.waitForSelector('.fab'); await wait(1500);
+  const st = await F(c2, () => ({ out: JSON.parse(localStorage.getItem('chrono:outbox')).length, failed: JSON.parse(localStorage.getItem('chrono:failed') || '[]').length, ev: (JSON.parse(localStorage.getItem('chrono:events'))[self.FAKE.tables.sessions[0].id] || []).some(e => e.id === 'off-1') }));
+  ok(st.out === 0 && st.failed === 1 && !st.ev, 'refused tap set aside, queue not blocked: ' + JSON.stringify(st));
+  ok(!(await c2.textContent('body')).includes('expirée'), 'no false "session expired"');
+  const toast = await c2.$('.toast'); ok(toast && (await toast.textContent()).includes('refusé'), 'coach told the tap was refused');
+  await shot(c2, 'a5-refused');
+  // ---------- screen and sync accounts in the app ----------
+  const sc1 = await open('ecran@x.fr'); await sc1.waitForURL(/screen\.html/, { timeout: 5000 }).catch(() => {}); ok(/screen\.html/.test(sc1.url()), 'screen account is sent to screen.html');
+  const sy = await open('sync@x.fr'); await wait(1000); ok((await sy.textContent('body')).includes("agent du PC"), 'sync account refused in the app');
+  ok(!errs.length, 'no page errors ' + JSON.stringify(errs).slice(0, 400));
+  await browser.close(); server.close(); done();
+})().catch(e => { console.error(e); process.exit(1); });

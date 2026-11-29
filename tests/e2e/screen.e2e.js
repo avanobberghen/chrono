@@ -1,0 +1,99 @@
+// Browser test of the result screen (screen.html), with a simulated Supabase (fake-supabase.js). Run: node tests/e2e/screen.e2e.js
+const fs = require('fs'), path = require('path'), seed = require('./seed');
+const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers');
+(async () => {
+  const { server, base: BASE } = await serve(), browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'fr-FR', timezoneId: 'Europe/Paris' });
+  await ctx.route(/supabase-js/, r => r.fulfill({ contentType: 'application/javascript', body: FAKE }));
+  const now = Date.now(), S = seed(now);
+  const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await page.addInitScript(([tables, accounts]) => { const off = localStorage.getItem('fakeOffline') === '1'; self.FAKE = { tables, accounts, user: off ? { id: accounts['ecran@x.fr'].id } : null, offline: off }; }, [S.tables, S.accounts]);
+  // 1. sign-in screen
+  await page.goto(BASE + 'screen.html?ecran=ecran1'); await page.waitForSelector('#login');
+  await shot(page, 's0-login'); ok(true, 'login form shown when signed out');
+  await page.fill('#l-mail', 'ecran@x.fr'); await page.fill('#l-pass', 'bad'); await page.click('#login button'); await page.waitForSelector('.err');
+  ok((await page.textContent('.err')).includes('incorrect'), 'wrong password message');
+  await page.fill('#l-pass', 'pw'); await page.click('#login button');
+  await page.waitForSelector('table'); await page.waitForTimeout(300);
+  const rows = await page.$$eval('tbody tr', t => t.length); ok(rows === 11, 'general ranking: 11 rows on page 1 (got ' + rows + ')');
+  ok((await page.textContent('.ttl small')).includes('1/2'), 'page indicator 1/2');
+  const first = await page.$$eval('tbody tr:first-child td', t => t.map(x => x.textContent));
+  await shot(page, 's1-general');
+  // ranking matches core.js computed by hand
+  const ranked = await page.evaluate(() => { const C = self.CHRONO_CORE, evs = self.FAKE.tables.events.filter(e => e.session_id === self.__screen.st.sess.id); return C.timedRank(C.runsOf(evs).runs).map(x => x.best); });
+  ok(first[3] === await page.evaluate(ms => self.CHRONO_CORE.fmt(ms), ranked[0]), 'first row is the best time ' + first[3]);
+  // 2. new finish arrives in real time and is highlighted
+  await page.evaluate(([T, r]) => { const n = Date.now(); self.FAKE.insert('events', { id: 'n-start', session_id: T, rider_id: r, type: 'start', ts: n - 50000, target: null, data: null, created_at: new Date().toISOString() });
+    self.FAKE.insert('events', { id: 'n-fin', session_id: T, rider_id: r, type: 'finish', ts: n, target: null, data: null, created_at: new Date().toISOString() }); }, [S.T, S.riders[5].id]);
+  await page.waitForTimeout(900);
+  const fresh = await page.$$eval('tr.fresh td:nth-child(2)', t => t.map(x => x.textContent));
+  ok(fresh.length === 1 && fresh[0] === S.riders[5].name, 'new best time shown first and highlighted: ' + fresh);
+  ok((await page.$$eval('tbody tr:first-child td', t => t[1].textContent)) === S.riders[5].name, 'new leader on top');
+  await shot(page, 's2-fresh');
+  // 3. admin switches view: rotation by category, then latest finishes
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { view: 'rotation', options: { rotate_s: 4 }, updated_at: new Date().toISOString() }));
+  await page.waitForTimeout(1000);
+  ok((await page.textContent('.ttl small')).startsWith('U11'), 'rotation starts with U11: ' + await page.textContent('.ttl small'));
+  await shot(page, 's3-rotation-u11');
+  await page.waitForTimeout(4300);
+  ok((await page.textContent('.ttl small')).startsWith('U13'), 'rotation moves to U13 after 4 s');
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { view: 'last', options: { message: 'Remise des prix à 16 h' }, updated_at: new Date().toISOString() }));
+  await page.waitForTimeout(1000);
+  ok((await page.textContent('.ttl small')).includes('Dernières'), 'latest finishes view');
+  ok((await page.textContent('.banner')).includes('16 h'), 'message banner');
+  await shot(page, 's4-last');
+  // 4. trial session
+  await page.evaluate(K => self.FAKE.update('screens', 'ecran1', { session_id: K, view: 'general', options: {}, updated_at: new Date().toISOString() }), S.K);
+  await page.waitForTimeout(1000);
+  const th = await page.$$eval('th', t => t.map(x => x.textContent)); ok(th.includes('Points') && th.includes('Pén.'), 'trial columns ' + th.join('|'));
+  const tr = await page.evaluate(() => { const C = self.CHRONO_CORE; return C.trialRank(self.__screen.st.evs, self.__screen.st.sess.rider_ids).map(x => x.pts); });
+  const shown = await page.$$eval('tbody tr td:nth-child(4)', t => t.map(x => +x.textContent));
+  ok(JSON.stringify(shown) === JSON.stringify(tr.slice(0, 11)), 'trial points match core.js: ' + shown.join(','));
+  await shot(page, 's5-trial');
+  // 5. ranking published by the competition PC replaces the computed one
+  await page.evaluate(K => self.FAKE.insert('published_results', { session_id: K, seq: 3, source: 'excel', published_at: new Date().toISOString(), payload: { title: 'Trial du club — officiel', tables: [
+    { name: 'U13', columns: ['#', 'Dossard', 'Nom', 'Club', 'Points', 'Pén.'], rows: [[1, 12, 'Léo Martin', 'CBC', 48, 2], [2, 7, 'Emma Bernard', 'VC Mulhouse', 45, 3]] },
+    { name: 'U15', columns: ['#', 'Dossard', 'Nom', 'Club', 'Points', 'Pén.'], rows: [[1, 31, 'Hugo Petit', 'CBC', 52, 1]] }] } }), S.K);
+  await page.waitForTimeout(1000);
+  ok((await page.textContent('.ttl b')).includes('officiel'), 'published title');
+  ok((await page.textContent('.bot')).includes('classement officiel'), 'source shown: official ranking');
+  await shot(page, 's6-published');
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { view: 'category', options: { category: 'U15' }, updated_at: new Date().toISOString() }));
+  await page.waitForTimeout(1000);
+  ok((await page.textContent('.ttl small')) === 'U15', 'published: one category');
+  // 6. message only, then cut
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { view: 'message', options: { message: 'Pause déjeuner — reprise à 13 h 30' }, updated_at: new Date().toISOString() }));
+  await page.waitForTimeout(1000); ok((await page.textContent('.msg')).includes('13 h 30'), 'message view');
+  await shot(page, 's7-message');
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { live: false, updated_at: new Date().toISOString() }));
+  await page.waitForTimeout(1000); ok(await page.$('.tv.idle') !== null, 'cut: club logo');
+  await shot(page, 's8-logo');
+  // 7. network lost: last data kept, offline dot
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { live: true, view: 'general', session_id: self.FAKE.tables.sessions[0].id, options: {}, updated_at: new Date().toISOString() }));
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => { self.FAKE.offline = true; dispatchEvent(new Event('offline')); });
+  await page.waitForTimeout(800); ok(await page.$('.dot.off') !== null && (await page.$$('tbody tr')).length > 0, 'offline: ranking kept, red dot');
+  // reload while offline: kept model shown
+  await page.evaluate(() => localStorage.setItem('fakeOffline', '1')); await page.reload(); await page.waitForTimeout(1500);
+  ok((await page.$$('tbody tr')).length > 0 && await page.$('.dot.off') !== null, 'reload offline: kept ranking shown');
+  await shot(page, 's9-offline');
+  // 8. portrait screen
+  await page.evaluate(() => { localStorage.removeItem('fakeOffline'); }); await page.setViewportSize({ width: 720, height: 1280 }); await page.waitForTimeout(600);
+  await shot(page, 's10-portrait');
+  ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'portrait: no overflow');
+  await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => { const m = document.querySelector('main'), tb = document.querySelector('table'); return tb.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1; }), 'landscape: 11 rows fit');
+  // 9. account that is not a screen
+  const p2 = await ctx.newPage(); await p2.addInitScript(([tables, accounts]) => { self.FAKE = { tables, accounts, user: { id: accounts['coach@x.fr'].id, email: 'coach@x.fr' } }; }, [S.tables, S.accounts]);
+  await p2.goto(BASE + 'screen.html?ecran=ecran1'); await p2.waitForTimeout(800); ok((await p2.textContent('body')).includes("n'est pas un compte écran"), 'coach account refused on a screen');
+  // 10. local mode (competition PC, no internet)
+  fs.writeFileSync(path.join(ROOT, 'live.json'), JSON.stringify({ title: 'Trial — PC local', updated: Date.now(), screen: { view: 'general', rotate_s: 8 }, tables: [{ name: 'U11', columns: ['#', 'Nom', 'Points'], rows: [[1, 'Tom', 30], [2, 'Lina', 28]] }] }));
+  const p3 = await ctx.newPage(); const e3 = []; p3.on('pageerror', e => e3.push(e.message));
+  let cdn = 0; await p3.route(/supabase-js/, r => { cdn++; r.abort(); });
+  await p3.goto(BASE + 'screen.html?source=local'); await p3.waitForSelector('table');
+  ok((await p3.textContent('.bot')).includes('PC de compétition') && cdn === 0, 'local mode: live.json shown, no Supabase loaded');
+  await shot(p3, 's11-local');
+  fs.unlinkSync(path.join(ROOT, 'live.json')); await p3.waitForTimeout(3500); ok(await p3.$('.dot.off') !== null && await p3.$('table') !== null, 'local mode: file gone → offline, last ranking kept');
+  ok(!errs.length && !e3.length, 'no page errors ' + JSON.stringify(errs.concat(e3)).slice(0, 300));
+  await browser.close(); server.close(); done();
+})().catch(e => { console.error(e); process.exit(1); });

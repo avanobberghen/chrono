@@ -49,6 +49,7 @@ Riders' names and times are stored only in Supabase and are visible only to sign
 | `supabase/schema.sql` | Database set-up, run once in Supabase |
 | `supabase/update-*.sql` | Database updates for installations made with an earlier version |
 | `.github/workflows/keepalive.yml` | Keeps the free Supabase project from pausing |
+| `.github/workflows/tests.yml`, `tests/` | Automatic tests, run by GitHub at every push (see "Tests") |
 | `docs/` | Screenshots for this README |
 
 ---
@@ -363,6 +364,18 @@ Until it is run, the app keeps working but the new data is not saved (categories
 GitHub Pages takes about a minute to publish, and may serve the previous files for a few more minutes.
 
 ---
+
+## Tests
+
+GitHub runs the tests at every push (`.github/workflows/tests.yml`). The result is in the **Actions** tab of the repository, and a red cross next to a commit means a test failed (GitHub also sends an email). A failed test does not stop GitHub Pages from publishing: check the result before telling the coaches to reload.
+
+| Tests | What they check | Run them yourself |
+|---|---|---|
+| `tests/unit/` | Times and rankings (`core.js`): undo, DNF, laps, trial corrections and ties, time format | `node --test tests/unit/*.test.js` (Node 18 or later, nothing to install) |
+| `tests/db/` | Database access rules, role by role: e.g. no tap in a locked session, a screen account changes nothing, an older ranking cannot replace a newer one. Also that `schema.sql` and the updates can be run again | `bash tests/db/run.sh` with a PostgreSQL server (it creates a database `chrono_test`) |
+| `tests/e2e/` | The app and the result screen in a real browser, with a simulated Supabase: Live tab, locking, refused taps, every display of the screen, offline, local mode | Once: `cd tests && npm install && npx playwright install chromium`; then `npm run e2e` (`SHOTS=1 npm run e2e` saves screenshots in `tests/e2e/shots`) |
+
+When you change how times or rankings are computed, add a case to `tests/unit/core.test.js`; when you change an access rule in the SQL, add a line to `tests/db/run.sh`. The test files only hold invented names.
 
 ## Good to know
 

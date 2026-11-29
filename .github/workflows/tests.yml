@@ -1,0 +1,62 @@
+# Runs the tests at every push (see README, "Tests"). A failure shows a red cross next to the commit
+# on GitHub and sends an email. It does not stop GitHub Pages from publishing.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  unit:
+    name: Rankings (core.js) and syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax of every script
+        run: for f in *.js lang/*.js; do node --check "$f" || exit 1; done
+      - name: Unit tests
+        run: node --test tests/unit/*.test.js
+
+  database:
+    name: Database access rules
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Access rules, role by role
+        run: bash tests/db/run.sh
+
+  browser:
+    name: App and result screen in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and Chromium
+        working-directory: tests
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Browser tests
+        working-directory: tests
+        env:
+          SHOTS: '1'
+        run: npm run e2e
+      - name: Keep the screenshots when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: tests/e2e/shots/
