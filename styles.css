@@ -365,3 +365,12 @@ body.desk .v-admin form.addscr{max-width:none}
 .fgrid .sm2{grid-column:span 2}
 body.desk .fgrid .sm2{grid-column:auto}
 .scr.has-lay .nolay{display:none}   /* with a display layout, the simple display's settings do not apply */
+/* 1.15.5: drop-down lists in one-line forms look like the text fields next to them */
+.inline select{flex:0 1 140px;min-width:0;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:48px;font-size:16px}
+/* Adding a rider on a phone: name on its own line, then group, category and gender, then the button */
+@media (max-width:600px){
+  form.inline[data-form="youth"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  form.inline[data-form="youth"] #new-youth,form.inline[data-form="youth"] button{grid-column:1/-1}
+  form.inline[data-form="youth"] input,form.inline[data-form="youth"] select{flex:none!important;width:100%}
+}
+body.desk form.inline[data-form="youth"] #new-grp,body.desk form.inline[data-form="youth"] #new-cat{flex:0 1 150px!important}
