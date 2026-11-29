@@ -527,5 +527,6 @@ self.CHRONO_LANGS.fr = {
   'lay.wrongOrientation': "Le modèle « {name} » est prévu pour un écran {o} : changez l'orientation de l'écran ou choisissez un autre modèle.",
   'lay.wrongKind': "Le modèle « {name} » est prévu pour une session de type {kind} : choisissez une autre session ou un autre modèle.",
   'scr.preview': "aperçu du modèle",
-  'scr.noTable': "Pas de classement « {name} » dans le classement publié"
+  'scr.noTable': "Pas de classement « {name} » dans le classement publié",
+  'live.screenNamePh': "ex. TV buvette"
 };

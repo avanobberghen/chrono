@@ -533,5 +533,6 @@ self.CHRONO_LANGS.en = {
   'lay.wrongOrientation': "The layout \"{name}\" is made for a {o} screen: change the screen's orientation or choose another layout.",
   'lay.wrongKind': "The layout \"{name}\" is made for a {kind} session: choose another session or another layout.",
   'scr.preview': "layout preview",
-  'scr.noTable': "No table \"{name}\" in the published ranking"
+  'scr.noTable': "No table \"{name}\" in the published ranking",
+  'live.screenNamePh': "e.g. TV at the bar"
 };

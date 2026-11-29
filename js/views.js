@@ -81,22 +81,33 @@ function liveView() {
   if (noScreens || noLiveCol) return `<div class="hint lock on">${t('live.needDb')}</div>`;
   const ss = [...db.sessions].sort((a, b) => a.date < b.date ? 1 : -1);
   const cats = [...new Set(db.riders.map(r => r.category).filter(Boolean))].sort(byNat);
+  const sel = (id, opts) => `<select id="${id}">${opts}</select>`, opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${label}</option>`;
+  // Settings on a grid: 3 columns on a computer, 2 on a phone; what applies without a layout comes last
   const card = sc => { const o = sc.options || {}, id = sc.id, opts = ss.filter(x => !x.archived || x.id === sc.session_id);
-    return `<div class="zcard scr"><div class="zhead"><b class="grow">${esc(sc.name)}<small>${esc(id)}</small></b><span class="tag ${sc.live ? 'onair' : ''}">${t(sc.live ? 'live.onAir' : 'live.offAir')}</span></div>
-    <div class="zrow"><label class="field">${t('lay.orientation')}<select id="sc-${id}-ori">${['landscape', 'portrait'].map(x => `<option value="${x}" ${(sc.orientation || 'landscape') === x ? 'selected' : ''}>${t('lay.o.' + x)}</option>`).join('')}</select></label>
-    <label class="field">${t('lay.layout')}<select id="sc-${id}-lay"><option value="">${t('lay.noLayout')}</option>${db.layouts.map(L => `<option value="${L.id}" ${L.id === sc.layout_id ? 'selected' : ''}>${esc(L.name)} · ${t('lay.o.' + L.orientation)}${L.kind ? ' · ' + t('kind.' + L.kind) : ''}</option>`).join('')}</select></label></div>
-    <label class="field">${t('live.session')}<select id="sc-${id}-sid"><option value="">${t('live.noSession')}</option>${opts.map(x => `<option value="${x.id}" ${x.id === sc.session_id ? 'selected' : ''}>${esc(x.name)} · ${fDate(x.date)}${sealed(x) ? ' · ' + t('seal.tag') : ''}</option>`).join('')}</select></label>
-    <div class="zrow"><label class="field">${t('live.viewNoLayout')}<select id="sc-${id}-view">${VIEWS.map(v => `<option value="${v}" ${v === sc.view ? 'selected' : ''}>${t('live.view.' + v)}</option>`).join('')}</select></label>
-    <label class="field">${t('cat.label')}<select id="sc-${id}-cat"><option value="">${t('cat.all')}</option>${[...new Set([...cats, o.category].filter(Boolean))].map(c => `<option value="${esc(c)}" ${c === o.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div>
-    <div class="zrow"><label class="field">${t('live.rotate')}<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}"></label>
-    <label class="field">${t('live.message')}<input id="sc-${id}-msg" value="${esc(o.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}"></label></div>
-    <div class="tools"><button class="${sc.live ? 'ghost' : 'primary'}" data-act="scrlive" data-id="${id}">${t(sc.live ? 'live.cut' : 'live.publish')}</button>${sc.live ? `<button class="primary" data-act="scrsave" data-id="${id}">${t('live.update')}</button>` : ''}
-      <a class="ghost navlink" href="${esc(screenUrl(id))}" target="_blank" rel="noopener">${t('live.open')}</a><button class="ghost" data-act="scrcopy" data-id="${id}">${t('live.copyLink')}</button>
-      <button class="ghost danger" data-act="scrdel" data-id="${id}">${t(ui.scrDel === id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`; };
+    const f = (label, html, cls) => `<label class="field${cls ? ' ' + cls : ''}">${label}${html}</label>`;
+    return `<div class="zcard scr"><div class="shead"><div class="grow"><b>${esc(sc.name)}</b><span class="tag ${sc.live ? 'onair' : ''}">${t(sc.live ? 'live.onAir' : 'live.offAir')}</span><small>${esc(id)} · ${t(`lay.o.${sc.orientation || 'landscape'}`)}</small></div>
+      <div class="sact"><button class="${sc.live ? 'ghost' : 'primary'}" data-act="scrlive" data-id="${id}">${t(sc.live ? 'live.cut' : 'live.publish')}</button>${sc.live ? `<button class="primary" data-act="scrsave" data-id="${id}">${t('live.update')}</button>` : ''}</div></div>
+    <div class="fgrid">
+      ${f(t('live.session'), sel(`sc-${id}-sid`, opt('', t('live.noSession')) + opts.map(x => opt(x.id, `${esc(x.name)} · ${fDate(x.date)}${sealed(x) ? ' · ' + t('seal.tag') : ''}`, x.id === sc.session_id)).join('')), 's2')}
+      ${f(t('lay.orientation'), sel(`sc-${id}-ori`, ['landscape', 'portrait'].map(x => opt(x, t('lay.o.' + x), (sc.orientation || 'landscape') === x)).join('')))}
+      ${f(t('lay.layout'), sel(`sc-${id}-lay`, opt('', t('lay.noLayout')) + db.layouts.map(L => opt(L.id, `${esc(L.name)} · ${t('lay.o.' + L.orientation)}${L.kind ? ' · ' + t('kind.' + L.kind) : ''}`, L.id === sc.layout_id)).join('')), 's2')}
+      ${f(t('live.rotate'), `<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}">`)}
+      ${f(t('live.viewNoLayout'), sel(`sc-${id}-view`, VIEWS.map(v => opt(v, t('live.view.' + v), v === sc.view)).join('')))}
+      ${f(t('cat.label'), sel(`sc-${id}-cat`, opt('', t('cat.all')) + [...new Set([...cats, o.category].filter(Boolean))].map(c => opt(c, esc(c), c === o.category)).join('')))}
+      ${f(t('live.message'), `<input id="sc-${id}-msg" value="${esc(o.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}">`, 'sm2')}
+    </div>
+    <div class="sfoot2"><a class="ghost navlink" href="${esc(screenUrl(id))}" target="_blank" rel="noopener">${t('live.open')}</a><button class="ghost" data-act="scrcopy" data-id="${id}">${t('live.copyLink')}</button>
+      <span class="grow"></span><button class="ghost danger" data-act="scrdel" data-id="${id}">${t(ui.scrDel === id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`; };
   return `<div class="note">${t('live.help')}</div>
     <div class="scrs">${db.screens.map(card).join('') || `<div class="hint">${t('live.none')}</div>`}</div>
-    <h2>${t('live.addTitle')}</h2><form class="inline" data-form="screen"><input id="ns-id" placeholder="ecran1" pattern="[a-z0-9-]{1,32}" autocomplete="off" required style="flex:0 1 110px" aria-label="${t('live.screenId')}"><input id="ns-name" placeholder="${t('live.screenName')}" autocomplete="off" required>${noLayouts ? '' : `<select id="ns-ori" aria-label="${t('lay.orientation')}" style="flex:0 1 130px">${['landscape', 'portrait'].map(x => `<option value="${x}">${t('lay.o.' + x)}</option>`).join('')}</select>`}<button class="primary" type="submit">${t('common.add')}</button></form>
-    <div class="note">${t('live.addHelp')}</div>`;
+    <h2>${t('live.addTitle')}</h2>
+    <form class="zcard addscr" data-form="screen">
+      <label class="field">${t('live.screenId')}<input id="ns-id" placeholder="ecran1" pattern="[a-z0-9-]{1,32}" autocomplete="off" required></label>
+      <label class="field">${t('live.screenName').replace(/ \(.*\)$/, '')}<input id="ns-name" placeholder="${esc(t('live.screenNamePh'))}" autocomplete="off" required></label>
+      ${noLayouts ? '' : `<label class="field">${t('lay.orientation')}<select id="ns-ori">${['landscape', 'portrait'].map(x => `<option value="${x}">${t('lay.o.' + x)}</option>`).join('')}</select></label>`}
+      <button class="primary" type="submit">${t('common.add')}</button>
+      <div class="note">${t('live.addHelp')}</div>
+    </form>`;
 }
 /** What the Live card of a screen says. @param {string} id @returns {Partial<ScreenRow>} */
 function screenForm(id) {
