@@ -25,15 +25,16 @@ body.nocursor{cursor:none}
 .dot.off{background:var(--stop);animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.25}}
 main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;margin-top:calc(1.5*var(--u))}
-table{width:100%;border-collapse:separate;border-spacing:0 .calc(6*var(--u));table-layout:auto}
+table{width:100%;border-collapse:separate;border-spacing:0 calc(.6*var(--u));table-layout:auto}
 th{font-size:calc(2.6*var(--u));font-weight:600;color:var(--muted);text-align:left;padding:0 calc(1.2*var(--w));white-space:nowrap}
-td{font-size:calc(4.1*var(--u));height:calc(6.1*var(--u));padding:0 calc(1.2*var(--w));background:var(--surface);white-space:nowrap}
+td{font-size:calc(4.1*var(--u));height:calc(6.1*var(--u));padding:0 calc(1.2*var(--w));background:var(--row);white-space:nowrap}
+tbody tr:nth-child(even) td{background:var(--row2)}
 td:first-child{border-radius:calc(1*var(--u)) 0 0 calc(1*var(--u))}td:last-child{border-radius:0 calc(1*var(--u)) calc(1*var(--u)) 0}
 td.nm{width:100%;max-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 td.pos,th.pos{text-align:center;font-weight:800;width:1%}
 tbody tr:nth-child(1) td.pos{color:#F5C542}tbody tr:nth-child(2) td.pos{color:#C9D3DF}tbody tr:nth-child(3) td.pos{color:#D99A5B}
-tr.fresh td{background:color-mix(in srgb,var(--accent) 35%,var(--surface));animation:fresh 2s ease-out}
+tbody tr.fresh td{background:var(--fresh);animation:fresh 2s ease-out}
 @keyframes fresh{from{background:var(--accent)}}
 .banner{font-size:calc(3.4*var(--u));font-weight:700;background:var(--accent);color:var(--accent-ink);border-radius:calc(1*var(--u));padding:calc(1*var(--u)) calc(1.5*var(--w));margin-bottom:calc(1*var(--u))}
 .pager{display:flex;gap:calc(1*var(--w));justify-content:center;height:calc(2*var(--u));flex:none}
@@ -67,6 +68,17 @@ tr.fresh td{background:color-mix(in srgb,var(--accent) 35%,var(--surface));anima
 .zclock{font-size:min(calc(7*var(--u)),24cqh,22cqw);font-weight:800;font-variant-numeric:tabular-nums}.zsub{font-size:calc(2.6*var(--u));color:var(--muted)}
 #scr.tall .zb td{font-size:calc(2.4*var(--u));height:calc(3.8*var(--u))}#scr.tall .zh b{font-size:calc(2.4*var(--u))}
 td .hint{display:block;font-size:.6em;color:var(--split);margin-top:.2em;white-space:normal}
+/* Contrast palettes (screens can be outdoors): set by screen.js from the screen's theme in Admin > Live > Screens */
+body.tv-dark{--bg:#03060C;--panel:#0C1626;--edge:#4C6F99;--row:#15243A;--row2:#1D3150;--ink:#FFFFFF;--muted:#C3D0E2;--line:#4C6F99;--band:var(--accent);--band-ink:#03101F;--fresh:#2D5F95;color-scheme:dark}
+body.tv-light{--bg:#DCE3EC;--panel:#FFFFFF;--edge:#1B3557;--row:#F3F6FA;--row2:#E1E8F1;--ink:#000000;--muted:#2A3B52;--line:#1B3557;--band:#13345C;--band-ink:#FFFFFF;--fresh:#FFE58A;color-scheme:light}
+body.tv-light tbody tr:nth-child(1) td.pos{color:#A87400}body.tv-light tbody tr:nth-child(2) td.pos{color:#56657A}body.tv-light tbody tr:nth-child(3) td.pos{color:#9A5A1E}
+body.tv-light .ttl small{color:var(--band)}
+.zn{background:var(--panel)!important;border:calc(.3*var(--u)) solid var(--edge)!important;padding:0 0 calc(.6*var(--u))!important}
+.zn .zh{background:var(--band);margin:0 0 calc(.5*var(--u));padding:calc(.6*var(--u)) calc(1*var(--w))}
+.zn .zh b{color:var(--band-ink)!important}.zn .zh small{color:var(--band-ink);opacity:.85}
+.zn .zb{padding:0 calc(.6*var(--w))}
+.zn.zl,.zn.zm{padding:calc(.8*var(--u)) calc(.8*var(--w))!important}
+td,th{color:inherit}th{color:var(--muted)}
 </style>
 </head>
 <body>

@@ -98,6 +98,11 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   ok((await page.textContent('.zn[data-k="2-0"]')).includes('16 h') && (await page.$('.zn[data-k="1-1"] .zclock')) !== null, 'message zone and logo zone');
   const over = await page.evaluate(() => [...document.querySelectorAll('.zn .zb')].filter(b => b.scrollHeight > b.clientHeight + 2).map(b => b.parentElement.dataset.k + ':' + b.scrollHeight + '>' + b.clientHeight)); ok(!over.length, 'every zone fits its rows (paged) ' + over);
   await shot(page, 's12-layout-portrait');
+  ok(await page.evaluate(() => document.body.classList.contains('tv-dark')), 'dark theme by default');
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: { theme: 'light' }, updated_at: new Date().toISOString() })); await wait(1200);
+  ok(await page.evaluate(() => document.body.classList.contains('tv-light') && getComputedStyle(document.body).backgroundColor === 'rgb(220, 227, 236)'), 'light theme chosen in Admin');
+  await shot(page, 's13-layout-light');
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: {}, updated_at: new Date().toISOString() })); await wait(1200);
   await page.evaluate(() => { self.FAKE.tables.riders.forEach(r => { r.g0 = r.gender; r.gender = ''; }); self.FAKE.update('screens', 'ecran1', { updated_at: new Date().toISOString() }); });
   await wait(1200); ok((await page.textContent('.zn[data-k="0-0"]')).includes('genre renseigné'), 'zone empty because riders have no gender: the screen says so');
   await page.evaluate(() => { self.FAKE.tables.riders.forEach(r => { r.gender = r.g0; }); self.FAKE.update('screens', 'ecran1', { updated_at: new Date().toISOString() }); }); await wait(1200);

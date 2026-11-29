@@ -55,14 +55,18 @@ function t(k, p) {
 }
 
 /* ---------- theme (settings.js) ---------- */
+/** Light, dark or auto (the phone's setting): chosen in the profile menu on this device, otherwise settings.js. */
+const appMode = () => { const m = L.get('mode', null); return m === 'light' || m === 'dark' || m === 'auto' ? m : (SET.mode || 'auto'); };
 function applyTheme() {
   const map = { bg: 'bg', surface: 'surface', line: 'line', ink: 'ink', muted: 'muted', accent: 'accent', accentInk: 'accent-ink', go: 'go', stop: 'stop', split: 'split', lap: 'lap', actInk: 'act-ink' };
   const ok = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$|^rgba?\([\d\s.,%]+\)$/i.test(v.trim());
   const vars = (pal, scheme) => Object.keys(map).filter(k => ok(pal[k])).map(k => '--' + map[k] + ':' + pal[k].trim() + ';').join('') + 'color-scheme:' + scheme + ';';
   const Lt = vars(SET.light || {}, 'light'), Dk = vars(SET.dark || {}, 'dark');
-  const css = SET.mode === 'dark' ? ':root{' + Dk + '}' : SET.mode === 'light' ? ':root{' + Lt + '}' : ':root{' + Lt + '}@media (prefers-color-scheme:dark){:root{' + Dk + '}}';
-  const st = document.createElement('style'); st.id = 'theme'; st.textContent = css; (document.head || document.documentElement).appendChild(st);
-  const dark = SET.mode === 'dark' || (SET.mode !== 'light' && self.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  const mode = appMode();
+  const css = mode === 'dark' ? ':root{' + Dk + '}' : mode === 'light' ? ':root{' + Lt + '}' : ':root{' + Lt + '}@media (prefers-color-scheme:dark){:root{' + Dk + '}}';
+  const st = /** @type {HTMLStyleElement} */ (document.getElementById && document.getElementById('theme')) || document.createElement('style');
+  st.id = 'theme'; st.textContent = css; if (!st.parentNode) (document.head || document.documentElement).appendChild(st);
+  const dark = mode === 'dark' || (mode !== 'light' && self.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   const meta = document.querySelector && document.querySelector('meta[name="theme-color"]'), pal = dark ? SET.dark : SET.light;
   if (meta && pal && ok(pal.bg)) meta.setAttribute('content', pal.bg);
   document.title = SET.appName + (SET.clubName ? ' · ' + SET.clubName : '');

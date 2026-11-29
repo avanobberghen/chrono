@@ -38,9 +38,9 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await a.selectOption('#sc-ecran1-sid', S.K); await a.selectOption('#sc-ecran1-view', 'general');
   await a.click('[data-act="scrlive"][data-id="ecran1"]'); await wait(400);
   sc = await F(a, () => self.FAKE.tables.screens[0]); ok(sc.live && sc.session_id === S.K && sc.view === 'general', 'put trial session on air');
-  await a.fill('#ns-id', 'Bad id'); await a.fill('#ns-name', 'X'); await a.click('form[data-form="screen"] button');
+  await a.fill('#ns-id', 'Bad id'); await a.fill('#ns-name', 'X'); await a.click('form[data-form="screen"] button[type="submit"]');
   await wait(200); ok((await F(a, () => self.FAKE.tables.screens.length)) === 1, 'invalid id refused');
-  await a.fill('#ns-id', 'ecran2'); await a.fill('#ns-name', 'Vidéoprojecteur'); await a.click('form[data-form="screen"] button'); await wait(400);
+  await a.fill('#ns-id', 'ecran2'); await a.fill('#ns-name', 'Vidéoprojecteur'); await a.click('form[data-form="screen"] button[type="submit"]'); await wait(400);
   ok((await a.$$('.zcard.scr')).length === 2, 'screen added');
   await a.click('[data-act="scrdel"][data-id="ecran2"]'); await wait(100);
   ok((await a.textContent('[data-act="scrdel"][data-id="ecran2"]')).includes('Confirmer'), 'delete asks confirmation');
@@ -119,6 +119,11 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await d.click('[data-act="prof"]'); await d.selectOption('#lang-pick', 'en'); await wait(200);
   ok((await d.textContent('.side')).includes('Riders') && (await d.$('.pmenu')) === null, 'language changed from the profile menu');
   await d.click('[data-act="prof"]'); await d.selectOption('#lang-pick', 'fr'); await wait(200);
+  const bg = () => d.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await d.click('[data-act="prof"]'); await d.selectOption('#theme-pick', 'dark'); await wait(200); const darkBg = await bg();
+  await d.click('[data-act="prof"]'); await d.selectOption('#theme-pick', 'light'); await wait(200); const lightBg = await bg();
+  ok(darkBg !== lightBg && (await F(d, () => localStorage.getItem('chrono:mode'))) === '"light"', 'app theme chosen in the profile menu: ' + darkBg + ' → ' + lightBg);
+  await d.click('[data-act="prof"]'); await d.selectOption('#theme-pick', 'auto'); await wait(200);
   await d.click('.side [data-act="new"]'); await wait(150); ok((await d.$('.veil .sheet')) !== null, 'new session window from the side menu');
   await d.click('[data-act="close"]');
   await d.setViewportSize({ width: 700, height: 900 }); await wait(300); ok(!(await d.$('.side')) && (await d.$('.back')) !== null && (await d.$('.tabs:not(.hidden)')) !== null, 'narrow window: phone layout again');
@@ -160,7 +165,8 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const scr1 = await F(d, () => self.FAKE.tables.screens[0]); ok(scr1.layout_id === S.LAYOUT && scr1.orientation === 'portrait', 'screen gets the layout and the portrait orientation');
   const lid = saved.id; await d.selectOption('#sc-ecran1-lay', lid); await d.selectOption('#sc-ecran1-sid', S.T); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);
   ok((await d.textContent('.toast')).includes('Trial'), 'trial layout refused for a timed session');
-  await d.fill('#ns-id', 'ecran3'); await d.fill('#ns-name', 'TV verticale'); await d.selectOption('#ns-ori', 'portrait'); await d.click('form[data-form="screen"] button'); await wait(400);
+  await d.fill('#ns-id', 'ecran3'); await d.fill('#ns-name', 'TV verticale'); await d.selectOption('#ns-ori', 'portrait'); await d.click('[data-act="nstheme"][data-id="light"]'); await d.click('form[data-form="screen"] button[type="submit"]'); await wait(400);
+  ok((await F(d, () => ((self.FAKE.tables.screens.find(x => x.id === 'ecran3') || {}).options || {}).theme)) === 'light', 'new screen created with the light theme');
   ok((await F(d, () => (self.FAKE.tables.screens.find(x => x.id === 'ecran3') || {}).orientation)) === 'portrait', 'new screen created in portrait');
   await shot(d, 'a9-screens');
   await d.click('[data-act="prof"]'); await d.click('.pmenu [data-act="logout"]'); await wait(300);

@@ -10,6 +10,8 @@ const A = {
   admin() { ui.view = 'admin'; pullCoaches().then(() => render(true)); if (ui.adminTab === 'live') pullScreens().then(() => render(true)); },
   // Computer layout: profile menu and side menu
   prof() { ui.prof = !ui.prof; },
+  // Theme of the screen being added (Screens page): no redraw, so that what was typed in the form stays
+  nstheme(d) { ui.nsTheme = d.id === 'light' ? 'light' : 'dark'; document.querySelectorAll('[data-act="nstheme"]').forEach((/** @type {HTMLElement} */ b) => { const on = String(b.dataset.id === ui.nsTheme); b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); }); return Promise.resolve(); },
   go(d) { if (d.id === 'home') { A.home(); return; } ui.view = 'admin'; ui.sid = null; subscribeSession(null); A.atab(d); if (d.id === 'youth' || d.id === 'coach') pullCoaches().then(() => render(true)); },
   atab(d) { ui.adminTab = d.id; ui.scrDel = null; ui.layDel = null; if (d.id !== 'layouts') ui.lay = null; if (d.id === 'live' || d.id === 'layouts') Promise.all([pullScreens(), pullLayouts()]).then(() => render(true)); },
   // Live: publish a session on a screen, update what it shows, or cut it (the screen then shows the club logo)
@@ -155,7 +157,7 @@ const F = {
   async screen() {
     const id = $('ns-id').value.trim().toLowerCase(), name = $('ns-name').value.trim(), ori = $('ns-ori') ? $('ns-ori').value : '';
     if (!/^[a-z0-9-]{1,32}$/.test(id)) { toast(t('live.badId')); return; } if (!name) return;
-    const { error } = await sb.from('screens').insert(ori ? { id, name, orientation: ori } : { id, name });
+    const { error } = await sb.from('screens').insert(Object.assign({ id, name }, ori ? { orientation: ori } : {}, ui.nsTheme === 'light' ? { options: { theme: 'light' } } : {}));
     if (error) { toast(isNetErr(error) ? t('toast.retryLater') : /duplicate/i.test(error.message) ? t('live.exists') : t('toast.refused', { msg: error.message })); return; }
     await pullScreens(); render(); toast(t('live.added', { name }));
   },
@@ -215,6 +217,7 @@ document.addEventListener('change', (/** @type {any} */ e) => {
   const id = e.target.id, s = cur();
   if (e.target.dataset && e.target.dataset.opt) { ui.exp[e.target.dataset.opt] = e.target.checked; render(); return; }
   if (e.target.dataset && e.target.dataset.z && e.target.dataset.f) { trialChange(e.target); return; }
+  if (id === 'theme-pick') { L.set('mode', e.target.value); applyTheme(); e.target.blur(); ui.prof = false; render(); return; }
   if (id === 'lang-pick') { L.set('lang', e.target.value); setLang(e.target.value); e.target.blur(); ui.prof = false; render(); return; }
   if (id === 'e-name' && s) { const v = e.target.value.trim(); if (v) { s.name = v; save('sessions'); queue({ k: 'upd', t: 'sessions', id: s.id, patch: { name: v } }); } }
   if (id === 'e-kind' && s && KINDS.includes(e.target.value)) { s.kind = e.target.value; save('sessions'); queue({ k: 'upd', t: 'sessions', id: s.id, patch: { kind: s.kind } }); if (noKindCol) toast(t('kind.needDb')); render(); return; }

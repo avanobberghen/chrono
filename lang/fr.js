@@ -536,5 +536,10 @@ self.CHRONO_LANGS.fr = {
   'live.turn.auto': "Automatique",
   'live.turn.none': "Jamais",
   'live.turn.right': "Quart de tour à droite",
-  'live.turn.left': "Quart de tour à gauche"
+  'live.turn.left': "Quart de tour à gauche",
+  'theme.label': "Thème",
+  'theme.auto': "Automatique",
+  'theme.light': "Clair",
+  'theme.dark': "Sombre",
+  'live.theme': "Thème de l'écran"
 };

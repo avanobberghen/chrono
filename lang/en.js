@@ -542,5 +542,10 @@ self.CHRONO_LANGS.en = {
   'live.turn.auto': "Automatic",
   'live.turn.none': "Never",
   'live.turn.right': "Quarter turn right",
-  'live.turn.left': "Quarter turn left"
+  'live.turn.left': "Quarter turn left",
+  'theme.label': "Theme",
+  'theme.auto': "Automatic",
+  'theme.light': "Light",
+  'theme.dark': "Dark",
+  'live.theme': "Screen theme"
 };

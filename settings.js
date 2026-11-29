@@ -14,7 +14,8 @@ self.CHRONO_SETTINGS = {
   // Or force one, e.g. 'fr'. Each user can also pick a language at the bottom of the home screen.
   language: 'auto',
 
-  // 'auto' follows the phone's light/dark setting, 'dark' or 'light' forces one.
+  // 'auto' follows the phone's light/dark setting, 'dark' or 'light' forces one. This is the default:
+  // each user can choose another theme in the profile menu (kept on their device).
   mode: 'auto',
 
   // Colours (hex). bg = background, surface = cards, line = borders, ink = text, muted = secondary text,

@@ -3,6 +3,7 @@
    screen.html?source=local            reads live.json next to the page (served by the competition PC), no internet needed.
    screen.html?source=local&file=x.json  another file.     screen.html?logout   signs the screen out.
    screen.html?preview=<layout id>&session=<session id>   preview of a display layout (admins, from Admin > Live > Layouts).
+   &theme=light | dark   colours for this device (otherwise: the screen's theme in Admin > Live > Screens).
    &rotate=left | right | none | auto   how to turn the page (otherwise: the screen's setting in Admin > Live > Screens, by default auto).
    Rankings come from core.js (training) or from the ranking published by the competition PC (published_results). */
 (() => {
@@ -49,12 +50,25 @@ const mmss = ms => { const v = Math.max(0, Math.round(ms / 1000)); return Math.f
 const $ = id => document.getElementById(id);
 const root = $('scr');
 
+/** Dark or light, chosen per screen in Admin > Live > Screens (&theme= in the link wins). Colours come from
+ *  screen.html (strong contrast, for screens outdoors); the club's accent colour comes from settings.js. */
+let themeNow = '';
+function screenTheme() {
+  const q = Q.get('theme'); if (q === 'light' || q === 'dark') return q;
+  const o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
+  return o.theme === 'light' ? 'light' : 'dark';
+}
 function theme() {
-  const p = SET.dark || {}, ok = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim());
-  const map = { bg: 'bg', surface: 'surface', line: 'line', ink: 'ink', muted: 'muted', accent: 'accent', accentInk: 'accent-ink', go: 'go', stop: 'stop', split: 'split' };
+  const want = screenTheme(); if (want === themeNow) return; themeNow = want;
+  const p = (want === 'light' ? SET.light : SET.dark) || {}, ok = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim());
+  const map = { accent: 'accent', accentInk: 'accent-ink', go: 'go', stop: 'stop', split: 'split' };
   const css = Object.keys(map).filter(k => ok(p[k])).map(k => '--' + map[k] + ':' + p[k].trim()).join(';');
-  const st = document.createElement('style'); st.textContent = ':root{' + css + '}'; document.head.appendChild(st);
+  let el = document.getElementById('tv-theme'); if (!el) { el = document.createElement('style'); el.id = 'tv-theme'; document.head.appendChild(el); }
+  el.textContent = 'body{' + css + '}';
+  document.body.classList.toggle('tv-light', want === 'light'); document.body.classList.toggle('tv-dark', want !== 'light');
+  const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', want === 'light' ? '#DCE3EC' : '#03060C');
   document.title = t('scr.title') + ' · ' + (SET.clubName || SET.appName);
+  lastSig = '';
 }
 const logo = cls => SET.logo ? `<img class="${cls}" src="${esc(String(SET.logo))}" alt="">` : '';
 
@@ -274,7 +288,7 @@ self.addEventListener('resize', () => { fit(); tick(); });
 function tick() {
   const c = $('clock'); if (c) c.textContent = hhmm(Date.now());
   root.querySelectorAll('[data-clock]').forEach(el => { el.textContent = hhmm(Date.now()); });
-  fit();
+  fit(); theme();
   const rot = (+root.dataset.rotate || 10) * 1000;
   if (Date.now() - slideAt >= rot) { slide++; slideAt = Date.now(); lastSig = ''; Object.values(zst).forEach(z => { z.page++; }); }
   const sig = JSON.stringify([phase, online, slide, st.at, st.screen && st.screen.updated_at, st.pub && st.pub.seq, (st.evs || []).length, st.local && st.local.updated, st.layout && st.layout.updated_at, fitKey, Math.floor(Date.now() / 5000)]);

@@ -356,7 +356,7 @@ body.desk .ledmain{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-
 .addscr .field select,.zcard .field select{appearance:auto}
 body.desk .v-admin .scrs{grid-template-columns:1fr}
 body.desk .fgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
-body.desk .addscr{grid-template-columns:160px minmax(0,1fr) 180px auto;align-items:end}
+body.desk .addscr{grid-template-columns:150px minmax(0,1fr) 170px 220px auto;align-items:end}
 body.desk .addscr .note{grid-column:1/-1}
 body.desk .v-admin form.addscr{max-width:none}
 .sact .primary,.sact .ghost{min-height:44px;font-size:16px;padding:0 16px}

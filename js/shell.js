@@ -36,6 +36,7 @@ function profMenu(withAdmin) {
   return `<div class="pmenu" role="menu">
       <div class="phead"><b>${esc(me.name)}</b><small>${esc(me.email)} · ${t(me.role === 'admin' ? 'role.admin' : 'role.coach')}</small></div>
       ${withAdmin && isAdmin() ? `<div class="pgroup">${t('side.admin')}</div>${go('youth', 'riders', t('side.riders'))}${go('coach', 'coaches', t('side.coaches'))}<div class="pgroup">${t('side.live')}</div>${go('live', 'live', t('side.screens'))}${go('layouts', 'grid', t('side.layouts'))}<div class="psep"></div>` : ''}
+      <label class="pline">${t('theme.label')}<select id="theme-pick">${['auto', 'light', 'dark'].map(k => `<option value="${k}" ${appMode() === k ? 'selected' : ''}>${t('theme.' + k)}</option>`).join('')}</select></label>
       ${langs.length > 1 ? `<label class="pline">${t('footer.language')}<select id="lang-pick">${langs.map(k => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${esc(LANGS[k]._name || k)}</option>`).join('')}</select></label>` : ''}
       <button class="pline" role="menuitem" data-act="checkupdate">${icon('refresh')}${t('footer.checkUpdate')}</button>
       ${VERSION ? `<div class="pline muted">${t('footer.version', { v: esc(VERSION) })}</div>` : ''}

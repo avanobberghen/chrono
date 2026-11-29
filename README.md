@@ -21,7 +21,7 @@ One coach stands at the start, others at split points or at the finish. A start 
 - GPS tracks (`.gpx` or `.fit`, also `.gz`) after the session: the start, split and finish points are found on one rider's track, the course is measured, and other riders' tracks are cut into runs automatically.
 - Result screens (TV, projector, Raspberry Pi) driven from **Admin > Live**: overall ranking, one category, every category in turn, latest finishes or a message, updated in real time; or a **display layout** that cuts the screen into zones (e.g. U15 boys next to U15 girls). Landscape or portrait screens. See "Result screens".
 - Competition lock: an admin locks a session and the database then refuses every tap from the phones. See "Locking a session".
-- Two layouts: one column with large buttons on a phone, with a profile button at the top right (administration, language, sign-out); on a computer (window at least 960 pixels wide), a side menu with the app's name and logo at the top left, the sessions of today and later, the administration pages, and the profile at the bottom left (sign-out, language, version).
+- Two layouts: one column with large buttons on a phone, with a profile button at the top right (administration, theme, language, sign-out); on a computer (window at least 960 pixels wide), a side menu with the app's name and logo at the top left, the sessions of today and later, the administration pages, and the profile at the bottom left (sign-out, language, version).
 - Installable on the home screen, several languages, your own name, logo and colours.
 
 ## How it is built
@@ -239,6 +239,10 @@ A display layout cuts the screen into zones and says what each zone shows, so th
 On the screen, each zone pages through its ranking by itself when it is too long, and narrow zones show fewer columns (position, name, best time or points). When the competition PC has published an official ranking, a zone shows the published table whose name is the zone's title or its category (e.g. `U15`, or `U15 F` / `U15 Girls` for a category and a gender). In local mode, `live.json` can carry a layout too (`"layout": { "orientation": …, "grid": … }`, the same format as the app saves).
 
 The gender of each rider is set in **Admin > Riders** (when adding a rider, by tapping a name, or in the `.csv` file, fourth column: `F` or `M`).
+
+### Screen theme
+
+Each screen is **Dark** (default) or **Light**: choose it when adding the screen, or later on its card (**Screen theme**). Both use strong contrast (bold zone titles on a coloured band, rows in alternate shades, thick borders between zones) so that the results stay readable outdoors; light suits a sunny place, dark a hall or the evening. `&theme=light` or `&theme=dark` in the screen's link overrides it for that device.
 
 ### Portrait screens
 

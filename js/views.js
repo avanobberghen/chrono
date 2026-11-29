@@ -92,6 +92,7 @@ function liveView() {
       ${f(t('lay.orientation'), sel(`sc-${id}-ori`, ['landscape', 'portrait'].map(x => opt(x, t('lay.o.' + x), (sc.orientation || 'landscape') === x)).join('')))}
       ${f(t('lay.layout'), sel(`sc-${id}-lay`, opt('', t('lay.noLayout')) + db.layouts.map(L => opt(L.id, `${esc(L.name)} · ${t('lay.o.' + L.orientation)}${L.kind ? ' · ' + t('kind.' + L.kind) : ''}`, L.id === sc.layout_id)).join('')), 's2')}
       ${f(t('live.turn'), sel(`sc-${id}-turn`, ['auto', 'none', 'right', 'left'].map(x => opt(x, t('live.turn.' + x), (o.turn || 'auto') === x)).join('')))}
+      ${f(t('live.theme'), sel(`sc-${id}-theme`, ['dark', 'light'].map(x => opt(x, t('theme.' + x), (o.theme || 'dark') === x)).join('')))}
       ${f(`<span title="${esc(t('live.rotateHelp'))}">${t('live.rotate')}</span>`, `<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}" aria-describedby="sc-${id}-roth">`)}
       ${f(t('live.viewNoLayout'), sel(`sc-${id}-view`, VIEWS.map(v => opt(v, t('live.view.' + v), v === sc.view)).join('')), 'nolay')}
       ${f(t('cat.label'), sel(`sc-${id}-cat`, opt('', t('cat.all')) + [...new Set([...cats, o.category].filter(Boolean))].map(c => opt(c, esc(c), c === o.category)).join('')), 'nolay')}
@@ -107,6 +108,7 @@ function liveView() {
       <label class="field">${t('live.screenId')}<input id="ns-id" placeholder="ecran1" pattern="[a-z0-9-]{1,32}" autocomplete="off" required></label>
       <label class="field">${t('live.screenName').replace(/ \(.*\)$/, '')}<input id="ns-name" placeholder="${esc(t('live.screenNamePh'))}" autocomplete="off" required></label>
       ${noLayouts ? '' : `<label class="field">${t('lay.orientation')}<select id="ns-ori">${['landscape', 'portrait'].map(x => `<option value="${x}">${t('lay.o.' + x)}</option>`).join('')}</select></label>`}
+      <div class="field">${t('live.theme')}<div class="seg" role="radiogroup">${['dark', 'light'].map(x => `<button type="button" role="radio" aria-pressed="${(ui.nsTheme || 'dark') === x}" aria-checked="${(ui.nsTheme || 'dark') === x}" data-act="nstheme" data-id="${x}">${t('theme.' + x)}</button>`).join('')}</div></div>
       <button class="primary" type="submit">${t('common.add')}</button>
       <div class="note">${t('live.addHelp')}</div>
     </form>`;
@@ -117,6 +119,7 @@ function screenForm(id) {
   const rot = Math.min(120, Math.max(4, parseInt(v('rot'), 10) || 10)), o = { rotate_s: rot };
   if (v('cat')) o.category = v('cat'); if (v('msg').trim()) o.message = v('msg').trim();
   if (['none', 'right', 'left'].includes(v('turn'))) o.turn = v('turn');
+  if (v('theme') === 'light') o.theme = 'light';
   const f = { session_id: v('sid') || null, view: VIEWS.includes(v('view')) ? v('view') : 'general', options: o };
   if (!noLayouts && $('sc-' + id + '-ori')) { f.orientation = v('ori') === 'portrait' ? 'portrait' : 'landscape'; f.layout_id = v('lay') || null; }
   return f;
