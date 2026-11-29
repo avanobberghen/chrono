@@ -234,11 +234,14 @@ begin
 end $$;
 
 -- ---------- Screen and Sync accounts (adapt) ----------
--- 1) Add the addresses to the allow-list (uncomment and adapt):
+-- 1) Add the addresses to the allow-list: uncomment, then replace the example
+--    addresses in the Supabase SQL editor (not in this file on GitHub).
+--    Use a separate address for each account, never your own: an address has
+--    one role only. They need no mailbox if you create the accounts as in step 2.
 -- insert into public.allowed_users (email, name, role) values
---   ('ecran1@chouetbikeclub.fr', 'Screen 1', 'screen'),
---   ('sync@chouetbikeclub.fr',   'Competition PC', 'sync')
--- on conflict (email) do update set role = excluded.role, name = excluded.name;
+--   ('screen1@example.com', 'Screen 1', 'screen'),
+--   ('sync@example.com',    'Competition PC', 'sync')
+-- on conflict (email) do nothing;
 --
 -- 2) Then create the accounts in Supabase > Authentication > Add user
 --    (tick "Auto Confirm User"), each with a long, unique password.
