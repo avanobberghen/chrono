@@ -537,5 +537,10 @@ self.CHRONO_LANGS.en = {
   'live.screenNamePh': "e.g. TV at the bar",
   'live.rotateHelp': "When a ranking is too long for the screen, it is cut into pages that change every N seconds (also from one category to the next with \"Every category, in turn\").",
   'scr.noGender': { one: "1 rider of this session has no gender set (Admin > Riders).", other: "{n} riders of this session have no gender set (Admin > Riders)." },
-  'scr.noCategory': { one: "1 rider of this session has no category (Admin > Riders).", other: "{n} riders of this session have no category (Admin > Riders)." }
+  'scr.noCategory': { one: "1 rider of this session has no category (Admin > Riders).", other: "{n} riders of this session have no category (Admin > Riders)." },
+  'live.turn': "Picture rotation",
+  'live.turn.auto': "Automatic",
+  'live.turn.none': "Never",
+  'live.turn.right': "Quarter turn right",
+  'live.turn.left': "Quarter turn left"
 };

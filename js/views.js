@@ -91,6 +91,7 @@ function liveView() {
       ${f(t('live.session'), sel(`sc-${id}-sid`, opt('', t('live.noSession')) + opts.map(x => opt(x.id, `${esc(x.name)} · ${fDate(x.date)}${sealed(x) ? ' · ' + t('seal.tag') : ''}`, x.id === sc.session_id)).join('')), 's2')}
       ${f(t('lay.orientation'), sel(`sc-${id}-ori`, ['landscape', 'portrait'].map(x => opt(x, t('lay.o.' + x), (sc.orientation || 'landscape') === x)).join('')))}
       ${f(t('lay.layout'), sel(`sc-${id}-lay`, opt('', t('lay.noLayout')) + db.layouts.map(L => opt(L.id, `${esc(L.name)} · ${t('lay.o.' + L.orientation)}${L.kind ? ' · ' + t('kind.' + L.kind) : ''}`, L.id === sc.layout_id)).join('')), 's2')}
+      ${f(t('live.turn'), sel(`sc-${id}-turn`, ['auto', 'none', 'right', 'left'].map(x => opt(x, t('live.turn.' + x), (o.turn || 'auto') === x)).join('')))}
       ${f(`<span title="${esc(t('live.rotateHelp'))}">${t('live.rotate')}</span>`, `<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}" aria-describedby="sc-${id}-roth">`)}
       ${f(t('live.viewNoLayout'), sel(`sc-${id}-view`, VIEWS.map(v => opt(v, t('live.view.' + v), v === sc.view)).join('')), 'nolay')}
       ${f(t('cat.label'), sel(`sc-${id}-cat`, opt('', t('cat.all')) + [...new Set([...cats, o.category].filter(Boolean))].map(c => opt(c, esc(c), c === o.category)).join('')), 'nolay')}
@@ -115,6 +116,7 @@ function screenForm(id) {
   const v = k => { const el = $('sc-' + id + '-' + k); return el ? el.value : ''; };
   const rot = Math.min(120, Math.max(4, parseInt(v('rot'), 10) || 10)), o = { rotate_s: rot };
   if (v('cat')) o.category = v('cat'); if (v('msg').trim()) o.message = v('msg').trim();
+  if (['none', 'right', 'left'].includes(v('turn'))) o.turn = v('turn');
   const f = { session_id: v('sid') || null, view: VIEWS.includes(v('view')) ? v('view') : 'general', options: o };
   if (!noLayouts && $('sc-' + id + '-ori')) { f.orientation = v('ori') === 'portrait' ? 'portrait' : 'landscape'; f.layout_id = v('lay') || null; }
   return f;

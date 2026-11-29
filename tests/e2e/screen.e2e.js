@@ -109,6 +109,17 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const pv = await ctx.newPage(); await pv.addInitScript(([tables, accounts]) => { self.FAKE = { tables, accounts, user: { id: accounts['admin@x.fr'].id, email: 'admin@x.fr' } }; }, [S.tables, S.accounts]);
   await pv.goto(BASE + 'screen.html?preview=' + S.LAYOUT + '&session=' + S.T); await pv.waitForSelector('.zn', { timeout: 5000 });
   ok((await pv.$$('.zn')).length === 5 && (await pv.textContent('.bot')).includes('aperçu'), 'admin preview of a layout');
+  // portrait monitor (turned in the system settings) with a window that is not full screen: nothing is turned
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 720 }, screen: { width: 1080, height: 1920 }, locale: 'fr-FR' });
+  await ctx2.route(/supabase-js/, r => r.fulfill({ contentType: 'application/javascript', body: FAKE }));
+  const tables2 = JSON.parse(JSON.stringify(S.tables)); Object.assign(tables2.screens[0], { layout_id: S.LAYOUT, orientation: 'portrait', session_id: S.T, live: true });
+  const pm = await ctx2.newPage(); await pm.addInitScript(([tables, accounts]) => { self.FAKE = { tables, accounts, user: { id: accounts['ecran@x.fr'].id } }; }, [tables2, S.accounts]);
+  await pm.goto(BASE + 'screen.html?ecran=ecran1'); await pm.waitForSelector('.zn', { timeout: 5000 });
+  ok((await pm.evaluate(() => document.getElementById('scr').style.transform)) === '', 'portrait monitor, window not full screen: not turned');
+  await pm.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: { turn: 'left' }, updated_at: new Date().toISOString() })); await wait(1200);
+  ok(/rotate\(-90deg\)/.test(await pm.evaluate(() => document.getElementById('scr').style.transform)), 'rotation set to a quarter turn left in Admin');
+  await pm.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: { turn: 'none' }, updated_at: new Date().toISOString() })); await wait(1200);
+  ok((await pm.evaluate(() => document.getElementById('scr').style.transform)) === '', 'rotation set to never');
   // 9. account that is not a screen
   const p2 = await ctx.newPage(); await p2.addInitScript(([tables, accounts]) => { self.FAKE = { tables, accounts, user: { id: accounts['coach@x.fr'].id, email: 'coach@x.fr' } }; }, [S.tables, S.accounts]);
   await p2.goto(BASE + 'screen.html?ecran=ecran1'); await p2.waitForTimeout(800); ok((await p2.textContent('body')).includes("n'est pas un compte écran"), 'coach account refused on a screen');

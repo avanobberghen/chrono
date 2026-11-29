@@ -3,7 +3,7 @@
    screen.html?source=local            reads live.json next to the page (served by the competition PC), no internet needed.
    screen.html?source=local&file=x.json  another file.     screen.html?logout   signs the screen out.
    screen.html?preview=<layout id>&session=<session id>   preview of a display layout (admins, from Admin > Live > Layouts).
-   &rotate=left   a portrait screen shown on a landscape output turns the other way (default: clockwise).
+   &rotate=left | right | none | auto   how to turn the page (otherwise: the screen's setting in Admin > Live > Screens, by default auto).
    Rankings come from core.js (training) or from the ranking published by the competition PC (published_results). */
 (() => {
 'use strict';
@@ -244,13 +244,26 @@ function wantOrientation() {
   if (PREVIEW) return st.layout ? st.layout.orientation : null;
   return (st.screen && st.screen.orientation) || null;
 }
+/** How to turn the page: 'auto', 'none', 'right' (clockwise) or 'left'. Set per screen in Admin > Live > Screens; &rotate= in the link wins. */
+function turnSetting() {
+  const q = Q.get('rotate'); if (q === 'left' || q === 'right' || q === 'none' || q === 'auto') return q;
+  const o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
+  return ['none', 'right', 'left'].includes(o.turn) ? o.turn : 'auto';
+}
+/** The display itself is upright (portrait), as the system reports it: a monitor turned in the system settings counts as portrait. */
+const displayPortrait = () => { if (screen.width && screen.height && screen.width !== screen.height) return screen.height > screen.width;
+  try { return /portrait/.test(screen.orientation.type); } catch (e) { return false; } };
 function fit() {
-  const W = innerWidth, H = innerHeight, want = wantOrientation(), turn = !!want && (want === 'portrait') !== (H > W);
-  const cw = turn ? H : W, ch = turn ? W : H, key = [cw, ch, turn].join('x');
+  // Turn only when the display sends a picture of the other shape than the screen's orientation
+  // (e.g. a TV on its side fed a landscape picture). The window's own shape does not count: a window
+  // that is not full screen on an upright monitor is drawn as it is.
+  const W = innerWidth, H = innerHeight, want = wantOrientation(), how = turnSetting();
+  const turn = how === 'right' || how === 'left' || (how === 'auto' && !!want && (want === 'portrait') !== displayPortrait());
+  const cw = turn ? H : W, ch = turn ? W : H, key = [cw, ch, turn, how].join('x');
   if (key === fitKey) return; fitKey = key;
   const s = root.style; s.width = cw + 'px'; s.height = ch + 'px';
   s.setProperty('--u', ch / 100 + 'px'); s.setProperty('--w', cw / 100 + 'px');
-  const left = Q.get('rotate') === 'left';
+  const left = how === 'left';
   s.transformOrigin = 'top left';
   s.transform = turn ? (left ? 'rotate(-90deg) translateX(-100%)' : 'rotate(90deg) translateY(-100%)') : '';
   root.classList.toggle('tall', ch > cw);

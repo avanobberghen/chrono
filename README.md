@@ -242,7 +242,12 @@ The gender of each rider is set in **Admin > Riders** (when adding a rider, by t
 
 ### Portrait screens
 
-A screen set to **Portrait** is drawn upright even when the TV or the Raspberry Pi sends a landscape picture: the page turns itself a quarter turn clockwise. If the TV is turned the other way, add `&rotate=left` to its link (`screen.html?ecran=ecran2&rotate=left`). If the device already sends a portrait picture, nothing is turned.
+A screen set to **Portrait** shows a layout made for an upright screen. How the picture reaches it depends on the device:
+
+- **Monitor or TV turned in the system settings** (e.g. on a Mac: System Settings > Displays > Rotation 90°): the computer already sends an upright picture, so the page is drawn as it is.
+- **TV turned on its side, fed a landscape picture** (a Raspberry Pi or a computer that does not know the TV is turned): the page turns itself a quarter turn so that it reads upright.
+
+**Picture rotation** on the screen's card in **Admin > Live > Screens** decides: **Automatic** (default) turns the page only when the display reports a landscape picture for a portrait screen (or the other way round); **Never**, **Quarter turn right** and **Quarter turn left** force it, e.g. when the TV is turned the other way. `&rotate=left`, `right`, `none` or `auto` in the screen's link overrides the setting for that device. Automatic looks at the display, not at the window: a window that is not full screen is drawn as it is.
 
 ### Three ways to put it on a TV
 

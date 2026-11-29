@@ -531,5 +531,10 @@ self.CHRONO_LANGS.fr = {
   'live.screenNamePh': "ex. TV buvette",
   'live.rotateHelp': "Quand un classement est trop long pour l'écran, il est découpé en pages qui changent toutes les N secondes (aussi d'une catégorie à l'autre dans l'affichage « Toutes les catégories »).",
   'scr.noGender': { one: "1 coureur de cette session n'a pas de genre renseigné (Admin > Coureurs).", other: "{n} coureurs de cette session n'ont pas de genre renseigné (Admin > Coureurs)." },
-  'scr.noCategory': { one: "1 coureur de cette session n'a pas de catégorie (Admin > Coureurs).", other: "{n} coureurs de cette session n'ont pas de catégorie (Admin > Coureurs)." }
+  'scr.noCategory': { one: "1 coureur de cette session n'a pas de catégorie (Admin > Coureurs).", other: "{n} coureurs de cette session n'ont pas de catégorie (Admin > Coureurs)." },
+  'live.turn': "Rotation de l'image",
+  'live.turn.auto': "Automatique",
+  'live.turn.none': "Jamais",
+  'live.turn.right': "Quart de tour à droite",
+  'live.turn.left': "Quart de tour à gauche"
 };

@@ -48,7 +48,9 @@ interface Session {
   gpx?: any;
 }
 type ScreenView = 'general' | 'category' | 'last' | 'rotation' | 'message';
-interface ScreenOptions { category?: string; rotate_s?: number; message?: string; }
+interface ScreenOptions { category?: string; rotate_s?: number; message?: string;
+  /** turning the page on the screen: auto (default), none, right (clockwise) or left */
+  turn?: 'auto' | 'none' | 'right' | 'left'; }
 /** One result screen (table screens), driven from Admin > Live. (Not "Screen": that name is the browser's window.screen.) */
 interface ScreenRow { id: string; name: string; session_id: string | null; view: ScreenView; options: ScreenOptions; live: boolean; updated_at?: string;
   orientation?: 'landscape' | 'portrait';
