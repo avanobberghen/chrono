@@ -98,6 +98,9 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   ok((await page.textContent('.zn[data-k="2-0"]')).includes('16 h') && (await page.$('.zn[data-k="1-1"] .zclock')) !== null, 'message zone and logo zone');
   const over = await page.evaluate(() => [...document.querySelectorAll('.zn .zb')].filter(b => b.scrollHeight > b.clientHeight + 2).map(b => b.parentElement.dataset.k + ':' + b.scrollHeight + '>' + b.clientHeight)); ok(!over.length, 'every zone fits its rows (paged) ' + over);
   await shot(page, 's12-layout-portrait');
+  await page.evaluate(() => { self.FAKE.tables.riders.forEach(r => { r.g0 = r.gender; r.gender = ''; }); self.FAKE.update('screens', 'ecran1', { updated_at: new Date().toISOString() }); });
+  await wait(1200); ok((await page.textContent('.zn[data-k="0-0"]')).includes('genre renseigné'), 'zone empty because riders have no gender: the screen says so');
+  await page.evaluate(() => { self.FAKE.tables.riders.forEach(r => { r.gender = r.g0; }); self.FAKE.update('screens', 'ecran1', { updated_at: new Date().toISOString() }); }); await wait(1200);
   await page.evaluate(L => self.FAKE.update('layouts', L, { grid: { rows: [{ h: 1, cols: [{ w: 1, zone: { type: 'last', category: 'U13', gender: 'F', title: 'Arrivées filles' } }] }] }, updated_at: new Date().toISOString() }), S.LAYOUT);
   await wait(1200); ok((await page.$$('.zn')).length === 1 && (await page.textContent('.zh b')) === 'Arrivées filles', 'layout changed in Admin: screen follows');
   await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { layout_id: null, orientation: 'landscape', updated_at: new Date().toISOString() }));

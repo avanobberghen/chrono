@@ -535,5 +535,7 @@ self.CHRONO_LANGS.en = {
   'scr.preview': "layout preview",
   'scr.noTable': "No table \"{name}\" in the published ranking",
   'live.screenNamePh': "e.g. TV at the bar",
-  'live.rotateHelp': "When a ranking is too long for the screen, it is cut into pages that change every N seconds (also from one category to the next with \"Every category, in turn\")."
+  'live.rotateHelp': "When a ranking is too long for the screen, it is cut into pages that change every N seconds (also from one category to the next with \"Every category, in turn\").",
+  'scr.noGender': { one: "1 rider of this session has no gender set (Admin > Riders).", other: "{n} riders of this session have no gender set (Admin > Riders)." },
+  'scr.noCategory': { one: "1 rider of this session has no category (Admin > Riders).", other: "{n} riders of this session have no category (Admin > Riders)." }
 };

@@ -119,8 +119,14 @@ function zoneTable(z, compact) {
     const m = all.find(x => want.includes(x.name.toLowerCase())) || (!want.length ? all[0] : null);
     return m ? { ...m, name: title } : { name: title, columns: [''], rows: [], missing: true };
   }
-  const ids = sessIds().filter(r => (!z.category || rcat(r) === z.category) && (!z.gender || rgen(r) === z.gender));
-  return z.type === 'last' ? lastTable(title, ids, compact, 30) : rankTable(title, ids, compact);
+  const all = sessIds(), ids = all.filter(r => (!z.category || rcat(r) === z.category) && (!z.gender || rgen(r) === z.gender));
+  const x = z.type === 'last' ? lastTable(title, ids, compact, 30) : rankTable(title, ids, compact);
+  if (!x.rows.length) {   // nothing to show: say why when it is the riders' details that are missing
+    const noGen = z.gender ? all.filter(r => (!z.category || rcat(r) === z.category) && !rgen(r)).length : 0;
+    const noCat = z.category ? all.filter(r => !rcat(r)).length : 0;
+    if (noGen) x.hint = t('scr.noGender', { n: noGen }); else if (noCat) x.hint = t('scr.noCategory', { n: noCat });
+  }
+  return x;
 }
 // Published ranking (competition PC) or live.json: { title, tables: [{ name, columns: [...], rows: [[...], ...] }] }
 function published(payload, view, o) {
@@ -189,7 +195,7 @@ function tableHtml(x, rows) {
   const kind = x.columns.map((c, i) => i === 0 && c === '#' ? 'pos' : x.rows.length && x.rows.every(r => num(r.c[i])) ? 'n' : 'txt');
   const nm = kind.indexOf('txt'); if (nm >= 0) kind[nm] = 'nm';
   return `<table><thead><tr>${x.columns.map((c, i) => `<th class="${kind[i]}">${esc(c)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr class="${r.fresh ? 'fresh' : ''}">${r.c.map((c, i) => `<td class="${kind[i] || ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${x.columns.length}">${esc(x.missing ? t('scr.noTable', { name: x.name }) : t('scr.noResults'))}</td></tr>`}</tbody></table>`;
+    <tbody>${rows.map(r => `<tr class="${r.fresh ? 'fresh' : ''}">${r.c.map((c, i) => `<td class="${kind[i] || ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${x.columns.length}">${esc(x.missing ? t('scr.noTable', { name: x.name }) : t('scr.noResults'))}${x.hint ? `<small class="hint">${esc(x.hint)}</small>` : ''}</td></tr>`}</tbody></table>`;
 }
 // Pages of each zone: rows that fit (measured after drawing) and the page shown
 /** @type {Record<string, { cap: number, page: number }>} */
