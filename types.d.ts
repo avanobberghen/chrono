@@ -71,14 +71,19 @@ interface LayoutZone {
   /** shown above the zone; for a published ranking, also the name of the table to show */
   title?: string;
   message?: string;
+  /** colour of the title band, an id of CHRONO_CORE.bands (the club colour when not set) */
+  band?: string;
 }
 /** A display layout (table layouts): rows of columns, sizes as relative weights. */
+/** A column of a layout row: its zones from top to bottom (stack), or a single zone (layouts saved before 1.20). */
+interface LayoutCol { w: number; stack?: { h: number; zone: LayoutZone }[]; zone?: LayoutZone; }
 interface Layout {
   id: string | null; name: string;
   orientation: 'landscape' | 'portrait';
   kind: 'course' | 'circuit' | 'trial' | null;
-  /** band: colour of the zone titles, an id of CHRONO_CORE.bands (the club colour when not set) */
-  grid: { rows: { h: number; cols: { w: number; zone: LayoutZone }[] }[]; band?: string };
+  /** band: colour of every zone title (1.19; since 1.20 each zone has its own, zone.band);
+      fit: false to keep the sizes as drawn (otherwise each zone gets the height its ranking needs) */
+  grid: { rows: { h: number; cols: LayoutCol[] }[]; band?: string; fit?: boolean };
   updated_at?: string;
 }
 /** A ranking published by the competition PC (published_results.payload), or the file live.json in local mode. */

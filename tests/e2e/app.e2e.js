@@ -168,18 +168,23 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await d.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await d.mouse.down(); await d.mouse.move(b0.x + b0.width / 2 - 150, b0.y + b0.height / 2, { steps: 5 }); await d.mouse.up(); await wait(200);
   sh = share(await F(d, () => self.__chrono.ui.lay.grid.rows)); ok(sh[0] < 0.65 && Math.abs(sh[0] - sh[1]) < 0.01, 'dragging one bar resizes the other chosen zone in proportion ' + JSON.stringify(sh));
   await d.selectOption('#z-gen', 'M'); await wait(100);
-  ok((await F(d, () => self.__chrono.ui.lay.grid.rows.map(r => r.cols[0].zone.gender))).every(g => g === 'M'), 'a field applies to every chosen zone');
+  ok((await F(d, () => self.__chrono.ui.lay.grid.rows.map(r => r.cols[0].stack[0].zone.gender))).every(g => g === 'M'), 'a field applies to every chosen zone');
   await d.selectOption('#z-gen', ''); await wait(100);
   await d.click('#lay-canvas .lcell[data-r="0"][data-c="0"]', { modifiers: ['Control'] }); await wait(100);
   ok((await d.$$('#lay-canvas .lcell.sel')).length === 1, 'Ctrl + click again takes the zone out of the choice');
   await d.click('[data-act="layori"][data-id="portrait"]'); await d.selectOption('#lay-kind', 'trial'); await wait(100);
+  await d.click('#lay-canvas .lcell[data-r="0"][data-c="1"]'); await wait(100);
   await d.click('[data-act="layband"][data-id="violet"]'); await wait(100);
-  ok((await d.$$('[data-act="layband"][aria-pressed="true"]')).length === 1 && (await d.inputValue('#lay-name')) === 'Test U11', 'zone title colour chosen in the layout');
-  await shot(d, 'a8b-layout-colour');
+  ok((await d.$$('[data-act="layband"][aria-pressed="true"]')).length === 1 && (await d.inputValue('#lay-name')) === 'Test U11', 'title colour chosen for the zone');
+  await d.click('[data-act="zaddbelow"]'); await wait(100);
+  ok((await d.$$('#lay-canvas .lcol[data-r="0"][data-c="1"] .lcell')).length === 2 && (await d.$('#lay-canvas .lcell.sel[data-r="0"][data-c="1"][data-k="1"]')) !== null, 'zone below: the column now has 2 zones');
+  ok((await d.$$('#lay-canvas .lcol[data-r="0"][data-c="0"] .lcell')).length === 1, 'the next column keeps its single zone');
+  await d.click('#lay-fit'); await wait(100); ok((await F(d, () => self.__chrono.ui.lay.grid.fit)) === false, 'fitting the heights can be turned off'); await d.click('#lay-fit'); await wait(100);
+  await shot(d, 'a8b-layout-stack');
   await shot(d, 'a8-layout-editor');
   await d.click('[data-act="laysave"]'); await wait(500);
   const saved = await F(d, () => self.FAKE.tables.layouts.find(l => l.name === 'Test U11'));
-  ok(saved && saved.orientation === 'portrait' && saved.kind === 'trial' && saved.grid.rows.length === 2 && saved.grid.rows[0].cols[1].zone.category === 'U11' && saved.grid.rows[0].cols[1].zone.gender === 'F' && saved.grid.rows[1].cols[0].zone.message === 'Bravo à tous' && saved.grid.band === 'violet', 'layout saved with its zones');
+  ok(saved && saved.orientation === 'portrait' && saved.kind === 'trial' && saved.grid.rows.length === 2 && saved.grid.rows[0].cols[1].stack[0].zone.category === 'U11' && saved.grid.rows[0].cols[1].stack[0].zone.gender === 'F' && saved.grid.rows[0].cols[1].stack[0].zone.band === 'violet' && saved.grid.rows[0].cols[1].stack.length === 2 && saved.grid.rows[1].cols[0].stack[0].zone.message === 'Bravo à tous' && saved.grid.fit === undefined, 'layout saved with its zones');
   ok((await d.$$('.zcard.lay')).length === 2, 'back to the list after saving');
   // ---------- screens: orientation and layout ----------
   await d.click('[data-act="go"][data-id="live"]'); await wait(300);

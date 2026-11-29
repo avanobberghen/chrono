@@ -103,22 +103,32 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const titles = await page.$$eval('.zh b', t => t.map(x => x.textContent));
   ok(titles.includes('U11 · Garçons') && titles.includes('U11 · Filles') && titles.includes('U13'), 'zone titles ' + titles.join(' | '));
   const boys = new Set(S.riders.filter(r => r.category === 'U11' && r.gender === 'M').map(r => r.name));
-  const z0 = await page.$$eval('.zn[data-k="0-0"] tbody td.nm', t => t.map(x => x.textContent));
+  const z0 = await page.$$eval('.zn[data-k="0-0-0"] tbody td.nm', t => t.map(x => x.textContent));
   ok(z0.length > 0 && z0.every(n => boys.has(n)), 'U11 boys zone shows only U11 boys (' + z0.length + ' rows)');
-  ok((await page.textContent('.zn[data-k="0-1"]')).includes('Pas encore'), 'U11 girls zone: no result yet');
-  ok((await page.textContent('.zn[data-k="2-0"]')).includes('16 h') && (await page.$('.zn[data-k="1-1"] .zclock')) !== null, 'message zone and logo zone');
+  ok((await page.textContent('.zn[data-k="0-1-0"]')).includes('Pas encore'), 'U11 girls zone: no result yet');
+  ok((await page.textContent('.zn[data-k="2-0-0"]')).includes('16 h') && (await page.$('.zn[data-k="1-1-0"] .zclock')) !== null, 'message zone and logo zone');
   const over = await page.evaluate(() => [...document.querySelectorAll('.zn .zb')].filter(b => b.scrollHeight > b.clientHeight + 2).map(b => b.parentElement.dataset.k + ':' + b.scrollHeight + '>' + b.clientHeight)); ok(!over.length, 'every zone fits its rows (paged) ' + over);
   await shot(page, 's12-layout-portrait');
   ok(await page.evaluate(() => document.body.classList.contains('tv-dark')), 'dark theme by default');
-  ok(await page.$$eval('.zn[data-k="0-0"] .medal', m => m.length === 3 && m[0].classList.contains('m1') && m[0].textContent === '1'), 'positions 1 to 3 shown as medals');
+  ok(await page.$$eval('.zn[data-k="0-0-0"] .medal', m => m.length === 3 && m[0].classList.contains('m1') && m[0].textContent === '1'), 'positions 1 to 3 shown as medals');
   await page.evaluate(() => { self.FAKE.tables.layouts.forEach(l => { l.grid.band = 'green'; }); self.FAKE.update('screens', 'ecran1', { options: { theme: 'light' }, updated_at: new Date().toISOString() }); }); await wait(1200);
   ok(await page.evaluate(() => document.body.classList.contains('tv-light') && getComputedStyle(document.body).backgroundColor === 'rgb(220, 227, 236)'), 'light theme chosen in Admin');
   ok(await page.$eval('.zn .zh', el => getComputedStyle(el).backgroundColor) === 'rgb(23, 99, 58)', 'green title bands, light shade');
   await shot(page, 's13-layout-light');
   await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: {}, updated_at: new Date().toISOString() })); await wait(1200);
   await page.evaluate(() => { self.FAKE.tables.riders.forEach(r => { r.g0 = r.gender; r.gender = ''; }); self.FAKE.update('screens', 'ecran1', { updated_at: new Date().toISOString() }); });
-  await wait(1200); ok((await page.textContent('.zn[data-k="0-0"]')).includes('genre renseigné'), 'zone empty because riders have no gender: the screen says so');
+  await wait(1200); ok((await page.textContent('.zn[data-k="0-0-0"]')).includes('genre renseigné'), 'zone empty because riders have no gender: the screen says so');
   await page.evaluate(() => { self.FAKE.tables.riders.forEach(r => { r.gender = r.g0; }); self.FAKE.update('screens', 'ecran1', { updated_at: new Date().toISOString() }); }); await wait(1200);
+  // columns cut into zones (2 on the left, 1 + logo on the right), heights fitted to the content, a colour per zone
+  await page.evaluate(L => self.FAKE.update('layouts', L, { grid: { rows: [{ h: 1, cols: [
+    { w: 1, stack: [{ h: 1, zone: { type: 'ranking', category: 'U11', gender: 'M', band: 'red' } }, { h: 1, zone: { type: 'ranking', category: 'U11', gender: 'F' } }, { h: 1, zone: { type: 'ranking', category: 'U13', gender: '' } }] },
+    { w: 1, stack: [{ h: 2, zone: { type: 'ranking', category: 'U13', gender: 'F' } }, { h: 1, zone: { type: 'logo' } }] }] }] }, updated_at: new Date().toISOString() }), S.LAYOUT);
+  await wait(1200);
+  const hz = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.zn')].map(el => [el.dataset.k, Math.round(el.getBoundingClientRect().width)])));   // turned page: height on screen = width
+  ok(Object.keys(hz).length === 5 && hz['0-0-1'] < hz['0-0-0'] && hz['0-0-1'] < hz['0-0-2'], 'zones stacked in columns; the empty one shrinks ' + JSON.stringify(hz));
+  const over2 = await page.evaluate(() => [...document.querySelectorAll('.zn .zb')].filter(b => b.scrollHeight > b.clientHeight + 2).map(b => b.parentElement.dataset.k + ':' + b.scrollHeight + '>' + b.clientHeight).join(' ')); ok(!over2, over2 + ' ' + 'fitted zones show their rows without overflow');
+  ok(await page.$eval('.zn[data-k="0-0-0"] .zh', el => getComputedStyle(el).backgroundColor) === 'rgb(180, 38, 32)' && await page.$eval('.zn[data-k="0-0-2"] .zh', el => getComputedStyle(el).backgroundColor) !== 'rgb(180, 38, 32)', 'title colour chosen per zone');
+  await shot(page, 's13b-layout-stacks');
   await page.evaluate(L => self.FAKE.update('layouts', L, { grid: { rows: [{ h: 1, cols: [{ w: 1, zone: { type: 'last', category: 'U13', gender: 'F', title: 'Arrivées filles' } }] }] }, updated_at: new Date().toISOString() }), S.LAYOUT);
   await wait(1200); ok((await page.$$('.zn')).length === 1 && (await page.textContent('.zh b')) === 'Arrivées filles', 'layout changed in Admin: screen follows');
   await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { layout_id: null, orientation: 'landscape', updated_at: new Date().toISOString() }));
@@ -151,7 +161,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   fs.writeFileSync(path.join(ROOT, 'live.json'), JSON.stringify({ title: 'Trial — PC local', updated: Date.now(), layout: { name: 'x', orientation: 'landscape', grid: { rows: [{ h: 1, cols: [{ w: 1, zone: { type: 'ranking', category: 'U11' } }, { w: 1, zone: { type: 'ranking', title: 'U13 F' } }] }] } },
     tables: [{ name: 'U11', columns: ['#', 'Nom', 'Points'], rows: [[1, 'Tom', 30]] }, { name: 'U13 F', columns: ['#', 'Nom', 'Points'], rows: [[1, 'Lina', 28], [2, 'Zoé', 20]] }] }));
   await p3.waitForTimeout(3500);
-  ok((await p3.$$('.zn')).length === 2 && (await p3.textContent('.zn[data-k="0-1"]')).includes('Zoé'), 'local mode with a layout: tables matched by category and title');
+  ok((await p3.$$('.zn')).length === 2 && (await p3.textContent('.zn[data-k="0-1-0"]')).includes('Zoé'), 'local mode with a layout: tables matched by category and title');
   fs.unlinkSync(path.join(ROOT, 'live.json')); await p3.waitForTimeout(3500); ok(await p3.$('.dot.off') !== null && await p3.$('table') !== null, 'local mode: file gone → offline, last ranking kept');
   ok(!errs.length && !e3.length, 'no page errors ' + JSON.stringify(errs.concat(e3)).slice(0, 300));
   await browser.close(); server.close(); done();

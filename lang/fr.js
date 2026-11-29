@@ -553,5 +553,11 @@ self.CHRONO_LANGS.fr = {
   'band.club': "Couleur du club (par défaut)",
   'band.blue': "Bleu", 'band.navy': "Marine", 'band.teal': "Turquoise", 'band.green': "Vert", 'band.olive': "Olive", 'band.orange': "Orange",
   'band.red': "Rouge", 'band.raspberry': "Framboise", 'band.violet': "Violet", 'band.plum': "Prune", 'band.slate': "Ardoise", 'band.graphite': "Graphite",
-  'lay.band': "Couleur des titres de zone",
+  'lay.band': "Couleur du titre",
+  'lay.addBelow': "+ Zone dessous",
+  'lay.addHelp': "+ Colonne ajoute une colonne à droite, sur la hauteur de la ligne. + Zone dessous coupe la colonne choisie en deux : une colonne peut ainsi avoir 2 zones et sa voisine 3. + Ligne ajoute une ligne sur toute la largeur (par exemple pour un message).",
+  'lay.heightInCol': "Hauteur dans la colonne (%)",
+  'lay.fit': "Adapter les hauteurs au contenu",
+  'lay.fitHelp': "Sur l'écran, une zone avec peu de coureurs se réduit et une zone sur plusieurs pages s'agrandit. Les tailles dessinées ici servent de base.",
+  'lay.fitTag': "Hauteurs adaptées",
 };

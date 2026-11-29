@@ -559,5 +559,11 @@ self.CHRONO_LANGS.en = {
   'band.club': "Club colour (default)",
   'band.blue': "Blue", 'band.navy': "Navy", 'band.teal': "Teal", 'band.green': "Green", 'band.olive': "Olive", 'band.orange': "Orange",
   'band.red': "Red", 'band.raspberry': "Raspberry", 'band.violet': "Violet", 'band.plum': "Plum", 'band.slate': "Slate", 'band.graphite': "Graphite",
-  'lay.band': "Colour of the zone titles",
+  'lay.band': "Title colour",
+  'lay.addBelow': "+ Zone below",
+  'lay.addHelp': "+ Column adds a column to the right, the height of the row. + Zone below cuts the chosen column in two: one column can have 2 zones and the next one 3. + Row adds a row across the screen (e.g. for a message).",
+  'lay.heightInCol': "Height in the column (%)",
+  'lay.fit': "Fit the heights to the content",
+  'lay.fitHelp': "On the screen, a zone with few riders shrinks and a zone with several pages grows. The sizes drawn here are the starting point.",
+  'lay.fitTag': "Heights fitted",
 };

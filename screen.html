@@ -58,7 +58,8 @@ tbody tr.fresh td{background:var(--fresh);animation:fresh 2s ease-out}
 /* display layouts: zones in rows and columns, each with its own title and ranking */
 .zones{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(.6*var(--u));margin-top:calc(.8*var(--u))}
 .zr{display:flex;gap:calc(.5*var(--w));flex-basis:0;min-height:0}
-.zc{flex-basis:0;min-width:0;min-height:0;display:flex}
+.zc{flex-basis:0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:calc(.6*var(--u))}
+.zs{flex-basis:0;min-width:0;min-height:0;display:flex}
 .zn{container-type:size;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:color-mix(in srgb,var(--surface) 45%,transparent);border:1px solid var(--line);border-radius:calc(1.2*var(--u));padding:calc(.8*var(--u)) calc(.8*var(--w));overflow:hidden}
 .zh{display:flex;align-items:baseline;justify-content:space-between;gap:calc(1*var(--w));padding:0 calc(.4*var(--w)) calc(.4*var(--u));flex:none}
 .zh b{font-size:calc(3*var(--f));font-weight:800;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

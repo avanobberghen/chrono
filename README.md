@@ -232,7 +232,9 @@ A display layout cuts the screen into zones and says what each zone shows, so th
 
 - **Orientation**: landscape or portrait. A layout can only be used on a screen of the same orientation.
 - **Type of session**: course, circuit, trial, or any. A layout made for trial cannot be put on air with a timed session, and the other way round.
-- **Zones**: **+ Column** adds a zone to the right of the chosen one, **+ Row** adds a row below. Drag the bars between zones to change their size; **Even out sizes** makes them equal again. **Width** and **Height** (in %) set the size of the chosen zone exactly.
+- **Zones**: **+ Column** adds a column to the right of the chosen zone (the height of the row), **+ Zone below** cuts the chosen column in two (so one column can have 2 zones and the next one 3), **+ Row** adds a row across the screen, e.g. for a message. Drag the bars between zones to change their size; **Even out sizes** makes them equal again. **Width**, **Height** and **Height in the column** (in %) set the size of the chosen zone exactly.
+- **Fit the heights to the content** (on by default): on the screen, a zone with few riders shrinks and a zone with several pages grows, within its column and between rows. A logo or a message keeps the size drawn. Turn it off to keep the sizes exactly as drawn.
+- **Title colour**: each ranking zone has its own colour for its title band (the club colour by default, or one of 12 colours), chosen with the zone; with several zones chosen, it applies to all of them.
 - **Several zones at once**: Ctrl + click (⌘ + click on a Mac) adds a zone to the choice, or takes it out. Width, height, content, category and gender then apply to every chosen zone, **Delete** removes them all, and dragging a bar next to a chosen zone resizes the other chosen zones in proportion (e.g. choose the left zone of every row, then drag one bar: the whole left column gets wider).
 - **What a zone shows**: a **ranking** or the **latest finishes**, for one category and/or one gender (or all), a **message**, or the club **logo with the time**. The title is optional: without one, the zone is named after what it shows (e.g. "U15 · Girls").
 - **Preview**: once saved, **Open the preview** shows the layout with a session's results, in a new tab, without putting anything on air.
@@ -245,7 +247,7 @@ The gender of each rider is set in **Admin > Riders** (when adding a rider, by t
 
 Each screen is **Dark** (default) or **Light**: choose it when adding the screen, or later on its card (**Screen theme**). Both use strong contrast (bold zone titles on a coloured band, rows in alternate shades, thick borders between zones) so that the results stay readable outdoors; light suits a sunny place, dark a hall or the evening. `&theme=light` or `&theme=dark` in the screen's link overrides it for that device.
 
-**Colour of the zone titles**: the club colour by default, or one of 12 colours (blue, navy, teal, green, olive, orange, red, raspberry, violet, plum, slate, graphite), chosen in the display layout (above the zones). Each colour has a shade for dark screens and one for light screens, always with white text (contrast at least 4.9:1). Positions 1, 2 and 3 are shown as gold, silver and bronze medals.
+**Colour of the zone titles**: the club colour by default, or one of 12 colours (blue, navy, teal, green, olive, orange, red, raspberry, violet, plum, slate, graphite), chosen per zone in the display layout. Each colour has a shade for dark screens and one for light screens, always with white text (contrast at least 4.9:1). Positions 1, 2 and 3 are shown as gold, silver and bronze medals.
 
 ### Text size
 

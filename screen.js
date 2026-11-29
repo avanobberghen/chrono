@@ -60,18 +60,13 @@ function screenTheme() {
   const o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
   return o.theme === 'light' ? 'light' : 'dark';
 }
-/** Colour of the zone title bands, chosen in the display layout (none: the club colour). */
-function screenBand() {
-  const L = LOCAL ? (st.local && st.local.layout) : st.layout, id = L && L.grid && L.grid.band;
-  return CORE.bands.find(b => b.id === id) || null;
-}
 function theme() {
-  const want = screenTheme(), band = screenBand(), key = want + '|' + (band ? band.id : ''); if (key === themeNow) return; themeNow = key;
+  const want = screenTheme(); if (want === themeNow) return; themeNow = want;
   const p = (want === 'light' ? SET.light : SET.dark) || {}, ok = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim());
   const map = { accent: 'accent', accentInk: 'accent-ink', go: 'go', stop: 'stop', split: 'split' };
   const css = Object.keys(map).filter(k => ok(p[k])).map(k => '--' + map[k] + ':' + p[k].trim()).join(';');
   let el = document.getElementById('tv-theme'); if (!el) { el = document.createElement('style'); el.id = 'tv-theme'; document.head.appendChild(el); }
-  el.textContent = 'body{' + css + '}' + (band ? `body.tv-${want}{--band:${want === 'light' ? band.light : band.dark};--band-ink:#FFFFFF}` : '');
+  el.textContent = 'body{' + css + '}';
   document.body.classList.toggle('tv-light', want === 'light'); document.body.classList.toggle('tv-dark', want !== 'light');
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', want === 'light' ? '#DCE3EC' : '#03060C');
   document.title = t('scr.title') + ' · ' + (SET.clubName || SET.appName);
@@ -224,19 +219,65 @@ function tableHtml(x, rows) {
 // Pages of each zone: rows that fit (measured after drawing) and the page shown
 /** @type {Record<string, { cap: number, page: number }>} */
 const zst = {};
-function drawLayout(m) {
-  const rows = m.layout.grid.rows || [];
+/** The zones of a column, top to bottom (a column saved before 1.20 has a single zone). @param {any} col @returns {{ h: number, zone: any }[]} */
+const stackOf = col => col.stack && col.stack.length ? col.stack : [{ h: 1, zone: col.zone || {} }];
+/** Heights in pixels when the layout fits the heights to the content ('r0' for a row, '0-1-2' for a zone). @type {Record<string, number>} */
+let fitPx = {};
+/** Shares a length between items: each gets what it needs if that is less than its share (by weight),
+    the others share the rest; what nobody needs is spread by weight. @param {number} total @param {{ w: number, need: number }[]} items */
+function fill(total, items) {
+  const out = items.map(() => 0); let left = Math.max(0, total), open = items.map((_, i) => i);
+  while (open.length) {
+    const W = open.reduce((a, i) => a + items[i].w, 0), small = open.filter(i => items[i].need <= left * items[i].w / W);
+    if (!small.length) { open.forEach(i => { out[i] = left * items[i].w / W; }); return out; }
+    small.forEach(i => { out[i] = items[i].need; left -= items[i].need; }); open = open.filter(i => !small.includes(i));
+  }
+  const W = items.reduce((a, x) => a + x.w, 0); items.forEach((x, i) => { out[i] += left * x.w / W; });
+  return out;
+}
+/** A display layout: rows, cut into columns, each with its zones from top to bottom.
+    depth: 0 for a new drawing, 1 and 2 when drawn again with the heights fitted, 3 with the rows per page measured. */
+function drawLayout(m, depth = 0) {
+  const g = m.layout.grid || {}, rows = g.rows || [], fit = g.fit !== false, light = screenTheme() === 'light';
+  const P = fit ? fitPx : {}, size = (key, w) => P[key] != null ? `flex:0 0 ${Math.floor(P[key])}px` : `flex-grow:${w}`;
   const zone = (z, k, wfrac) => {
     if (z.type === 'message') return `<div class="zn zm" data-k="${k}">${z.title ? `<div class="zh"><b>${esc(z.title)}</b></div>` : ''}<div class="zmsg">${esc(z.message || '')}</div></div>`;
     if (z.type === 'logo') return `<div class="zn zl" data-k="${k}">${logo('zlg')}<div class="zclock" data-clock>${hhmm(Date.now())}</div>${z.title ? `<div class="zsub">${esc(z.title)}</div>` : ''}</div>`;
     const x = zoneTable(z, wfrac * contentW() / textScale() < 1100), S = zst[k] = zst[k] || { cap: 6, page: 0 }, n = Math.max(1, Math.ceil(x.rows.length / S.cap));
     if (S.page >= n) S.page = 0;
-    return `<div class="zn" data-k="${k}"><div class="zh"><b>${esc(x.name)}</b>${n > 1 ? `<small>${t('scr.page', { i: S.page + 1, n })}</small>` : ''}</div>
+    const b = CORE.bands.find(y => y.id === (z.band || g.band));   // colour of the title, chosen per zone in the layout
+    return `<div class="zn" data-k="${k}" data-n="${x.rows.length}"${b ? ` style="--band:${light ? b.light : b.dark};--band-ink:#FFFFFF"` : ''}><div class="zh"><b>${esc(x.name)}</b>${n > 1 ? `<small>${t('scr.page', { i: S.page + 1, n })}</small>` : ''}</div>
       <div class="zb">${tableHtml(x, x.rows.slice(S.page * S.cap, (S.page + 1) * S.cap))}</div></div>`;
   };
   root.innerHTML = `<div class="tv">${head(m.title, '', m)}<main class="zones">${rows.map((row, r) => { const sw = row.cols.reduce((a, c) => a + (c.w || 1), 0);
-    return `<div class="zr" style="flex-grow:${row.h || 1}">${row.cols.map((c, ci) => `<div class="zc" style="flex-grow:${c.w || 1}">${zone(c.zone || {}, r + '-' + ci, (c.w || 1) / sw)}</div>`).join('')}</div>`; }).join('')}</main></div>`;
+    return `<div class="zr" style="${size('r' + r, row.h || 1)}">${row.cols.map((c, ci) => `<div class="zc" style="flex-grow:${c.w || 1}">${stackOf(c).map((it, k) =>
+      `<div class="zs" style="${size(r + '-' + ci + '-' + k, it.h || 1)}">${zone(it.zone || {}, r + '-' + ci + '-' + k, (c.w || 1) / sw)}</div>`).join('')}</div>`).join('')}</div>`; }).join('')}</main></div>`;
   root.dataset.rotate = String(m.rotate);
+  // Heights fitted to the content: what each ranking needs (all its rows), measured on the drawn page.
+  // A logo or a message keeps the size it has in the layout. Then rows, and the zones of each column, share the height.
+  if (fit && depth < 2) {   // measured again once on the fitted page (a hint under an empty ranking can take two lines)
+    const main = /** @type {HTMLElement} */ (root.querySelector('.zones')), gap = parseFloat(getComputedStyle(main).rowGap) || 0;
+    const need = /** @type {Record<string, number>} */ ({});
+    root.querySelectorAll('.zn[data-k]').forEach((/** @type {HTMLElement} */ el) => {
+      const body = /** @type {HTMLElement} */ (el.querySelector('.zb')), tb = body && body.querySelector('tbody'), th = body && /** @type {HTMLElement} */ (body.querySelector('thead'));
+      if (!body || !tb || !tb.children.length) return;
+      const table = /** @type {HTMLElement} */ (body.querySelector('table')), hd = th ? th.offsetHeight : 0, per = (table.offsetHeight - hd) / tb.children.length;
+      const all = Math.max(1, +el.dataset.n || 0), shown = tb.children.length;   // when every row is shown, the drawn table is the exact need
+      need[el.dataset.k] = el.offsetHeight - body.clientHeight + Math.max(shown >= all ? table.offsetHeight : 0, hd + all * per) + per * 0.3;
+    });
+    const H = main.clientHeight - gap * Math.max(0, rows.length - 1), hw = rows.reduce((a, x) => a + (x.h || 1), 0);
+    const design = (r, c, k) => { const st = stackOf(rows[r].cols[c]), rh = H * (rows[r].h || 1) / hw - gap * (st.length - 1);   // size as drawn in the layout
+      return rh * (st[k].h || 1) / st.reduce((a, x) => a + (x.h || 1), 0); };
+    const zneed = (r, c, k) => { const key = r + '-' + c + '-' + k; return need[key] != null ? need[key] : design(r, c, k); };
+    const rowNeed = rows.map((row, r) => Math.max(...row.cols.map((c, ci) => stackOf(c).reduce((a, _, k) => a + zneed(r, ci, k), 0) + gap * (stackOf(c).length - 1))));
+    const rpx = fill(H, rows.map((row, r) => ({ w: row.h || 1, need: rowNeed[r] }))), next = /** @type {Record<string, number>} */ ({});
+    rows.forEach((row, r) => { next['r' + r] = rpx[r];
+      row.cols.forEach((c, ci) => { const st = stackOf(c), px = fill(rpx[r] - gap * (st.length - 1), st.map((it, k) => ({ w: it.h || 1, need: zneed(r, ci, k) })));
+        px.forEach((v, k) => { next[r + '-' + ci + '-' + k] = v; }); }); });
+    const moved = Object.keys(next).some(key => Math.abs((fitPx[key] ?? -99) - next[key]) > 2);
+    fitPx = next;
+    if (moved) { drawLayout(m, depth + 1); return; }
+  }
   // How many rows fit in each zone: measured on the drawn page, then drawn again if it changed
   let changed = false;
   root.querySelectorAll('.zn[data-k]').forEach((/** @type {HTMLElement} */ el) => {
@@ -248,9 +289,8 @@ function drawLayout(m) {
     if (table.offsetHeight > body.clientHeight) cap = Math.max(1, Math.min(cap, n - Math.ceil((table.offsetHeight - body.clientHeight) / per)));   // spacing above and below the table
     if (cap !== S.cap && per > 0) { S.cap = cap; changed = true; }
   });
-  if (changed && !drawLayout.again) { drawLayout.again = true; drawLayout(m); drawLayout.again = false; }
+  if (changed && depth < 3) drawLayout(m, 3);
 }
-drawLayout.again = false;
 function loginView() {
   return `<form class="center login" id="login">${logo('big')}<h1>${esc(t('scr.title'))}</h1><p class="muted">${esc(t('scr.loginHelp', { id: SCREEN }))}</p>
     <input id="l-mail" type="email" autocomplete="username" placeholder="${esc(t('scr.email'))}" required value="${esc(LS.get('mail', ''))}">
