@@ -11,10 +11,6 @@ const A = {
   // Computer layout: profile menu and side menu
   prof() { ui.prof = !ui.prof; },
   // Theme of the screen being added (Screens page): no redraw, so that what was typed in the form stays
-  // Colour of the title bands on a screen's card: no redraw, so that the other settings of the card stay as chosen
-  scband(d) { const inp = $('sc-' + d.id + '-band'); if (!inp) return Promise.resolve(); inp.value = d.band || '';
-    document.querySelectorAll(`[data-act="scband"][data-id="${d.id}"]`).forEach((/** @type {HTMLElement} */ b) => { const on = String(b.dataset.band === inp.value); b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
-    return Promise.resolve(); },
   nstheme(d) { ui.nsTheme = d.id === 'light' ? 'light' : 'dark'; document.querySelectorAll('[data-act="nstheme"]').forEach((/** @type {HTMLElement} */ b) => { const on = String(b.dataset.id === ui.nsTheme); b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); }); return Promise.resolve(); },
   go(d) { if (d.id === 'home') { A.home(); return; } ui.view = 'admin'; ui.sid = null; subscribeSession(null); A.atab(d); if (d.id === 'youth' || d.id === 'coach') pullCoaches().then(() => render(true)); },
   atab(d) { ui.adminTab = d.id; ui.scrDel = null; ui.layDel = null; if (d.id !== 'layouts') ui.lay = null; if (d.id === 'live' || d.id === 'layouts') Promise.all([pullScreens(), pullLayouts()]).then(() => render(true)); },
@@ -50,22 +46,19 @@ const A = {
   multi() { ui.multi = !ui.multi; ui.sel = []; },
   pick(d) { const i = ui.sel.indexOf(d.id); if (i < 0) ui.sel.push(d.id); else ui.sel.splice(i, 1); },
   pickall() { ui.sel = cur().rider_ids.filter(r => !active(r)); },
-  start(d) { if (!guard()) return; if (active(d.id)) return; const e = emit('start', d.id, tapTs()); ui.undo = [e]; buzz(); toast(t('toast.started', { name: rname(d.id) }), undoBtn()); },
-  startsel() { if (!guard()) return; const ts = tapTs(), ids = ui.sel.filter(r => cur().rider_ids.includes(r) && !active(r)); if (!ids.length) return; ui.undo = ids.map(r => emit('start', r, ts)); ui.sel = []; ui.multi = false; buzz(); toast(t('toast.groupStarted', { riders: nRiders(ids.length) }), undoBtn()); },
-  split(d) { if (!guard()) return; const ts = tapTs(), a = active(d.id), e = emit('split', d.id, ts); ui.undo = [e]; buzz(); toast(a ? t('toast.split', { i: a.splits.length + 1, name: rname(d.id), time: fmt(ts - a.start) }) : t('toast.splitEarly', { name: rname(d.id) }), undoBtn()); },
+  start(d) { if (!guard()) return; if (active(d.id)) return; const e = emit('start', d.id, tapTs()); buzz(); },
+  startsel() { if (!guard()) return; const ts = tapTs(), ids = ui.sel.filter(r => cur().rider_ids.includes(r) && !active(r)); if (!ids.length) return; ids.forEach(r => emit('start', r, ts)); ui.sel = []; ui.multi = false; buzz(); },
+  split(d) { if (!guard()) return; emit('split', d.id, tapTs()); buzz(); },
   stop(d) { if (!guard()) return;
     const ts = tapTs(), a = active(d.id); buzz();
     if (a && ui.poste === 'both') { (db.pend[ui.sid] = db.pend[ui.sid] || {})[d.id] = ts; save('pend'); return; }
-    const e = emit('finish', d.id, ts); ui.undo = [e];
-    // Finish post: the run is recorded at once; the message offers to turn it into a DNF (or to undo it)
-    toast(a ? t('toast.finished', { name: rname(d.id), time: fmt(ts - a.start) }) : t('toast.finishEarly', { name: rname(d.id) }), a ? [undoBtn(), { act: 'stopdnf', id: e.id, label: t('btn.dnf'), cls: 'dnf' }] : undoBtn(), a ? 9000 : undefined);
+    emit('finish', d.id, ts);   // recorded at once, no message: a mistake is put right in Results (delete the run, or turn it into a DNF)
   },
-  lap(d) { if (!guard()) return; const p = db.pend[ui.sid] || {}, ts = p[d.id], a = active(d.id); delete p[d.id]; save('pend'); if (ts == null || !a) return; ui.undo = [emit('lap', d.id, ts)]; toast(t('toast.lap', { i: a.laps.length + 1, name: rname(d.id), time: fmt(ts - (a.laps[a.laps.length - 1] ?? a.start)) }), undoBtn()); },
-  fin(d) { if (!guard()) return; const p = db.pend[ui.sid] || {}, ts = p[d.id], a = active(d.id); delete p[d.id]; save('pend'); if (ts == null || !a) return; ui.undo = [emit('finish', d.id, ts)]; toast(t('toast.finished', { name: rname(d.id), time: fmt(ts - a.start) }), undoBtn()); },
+  lap(d) { if (!guard()) return; const p = db.pend[ui.sid] || {}, ts = p[d.id], a = active(d.id); delete p[d.id]; save('pend'); if (ts == null || !a) return; emit('lap', d.id, ts); },
+  fin(d) { if (!guard()) return; const p = db.pend[ui.sid] || {}, ts = p[d.id], a = active(d.id); delete p[d.id]; save('pend'); if (ts == null || !a) return; emit('finish', d.id, ts); },
   dnf(d) { if (!guard()) return; const a = active(d.id); if (!a) return; const p = db.pend[ui.sid] || {}, ts = p[d.id] != null ? p[d.id] : tapTs(); delete p[d.id]; save('pend'); buzz();
-    ui.undo = [emit('finish', d.id, ts, a.id)]; toast(t('toast.dnf', { name: rname(d.id) }), undoBtn()); },
+    emit('finish', d.id, ts, a.id); },
   nostop(d) { const p = db.pend[ui.sid] || {}; delete p[d.id]; save('pend'); },
-  undo() { (ui.undo || []).forEach(e => emit('void', e.rider_id, now(), e.id)); ui.undo = null; document.querySelectorAll('.toast').forEach(e => e.remove()); },
   delrun(d) { if (!guard()) return; const run = R.find(x => x.id === d.id); if (!run) return; const evs = (db.events[ui.sid] || []).filter(e => run.evs.includes(e.id)); evs.forEach(e => emit('void', e.rider_id, now(), e.id)); toast(t('toast.runDeleted')); },
   copy() {
     const s = cur(), ids = s.rider_ids.filter(r => times(r).length).sort((a, b) => best(a) - best(b));
@@ -86,9 +79,8 @@ const A = {
   runedit(d) { if (!guard()) return; ui.runId = d.id; ui.sheet = 'runedit'; },
   runadd() { if (!guard()) return; ui.sheet = 'runadd'; },
   lapedit(d) { if (!guard()) return; ui.runId = d.id; ui.lapI = +d.i; ui.sheet = 'lapedit'; },
-  stopdnf(d) { const x = R.find(q => q.evs.includes(d.id)); if (!x) return; ui.runId = x.id; A.runtodnf(); },
   rundnf(d) { ui.runId = d.id; A.runtodnf(); },
-  runtodnf() { const x = R.find(q => q.id === ui.runId); if (!x || !guard()) return; const c = closing(x), ev = []; if (c) ev.push(emit('void', x.riderId, now(), c.id)); ev.push(emit('finish', x.riderId, x.end != null ? x.end : now(), x.id)); ui.undo = ev; ui.sheet = null; toast(t('toast.dnf', { name: rname(x.riderId) }), undoBtn()); },
+  runtodnf() { const x = R.find(q => q.id === ui.runId); if (!x || !guard()) return; const c = closing(x), ev = []; if (c) ev.push(emit('void', x.riderId, now(), c.id)); ev.push(emit('finish', x.riderId, x.end != null ? x.end : now(), x.id)); ui.sheet = null; toast(t('toast.dnf', { name: rname(x.riderId) })); },
   // Share must be called right after the tap: the PDF is already prepared (see prepareExport).
   pdfshare() { const p = ui.pdf; if (!p) return; const file = new File([p.bytes], p.name, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: p.name }).catch(e => { if (e && e.name !== 'AbortError') saveBlob(p.name, file); });
@@ -115,7 +107,7 @@ const A = {
   placeclear() { const g = db.gpx[ui.sid]; if (!g) return; delete g.manual; saveTracks(ui.sid, tracksOf(ui.sid)); },
   trkdel(d) { saveTracks(ui.sid, tracksOf(ui.sid).filter(tk => tk.id !== d.id)); },
   // Add a run found on a GPS track to the results, as if it had been timed by the coaches.
-  gpsadd(d) { if (!guard()) return; const x = (ui.det || {})[d.id]; if (!x || !x.rider) return; const r = x.r, ev = [emit('start', x.rider, r.start)]; r.splits.forEach(v => ev.push(emit('split', x.rider, v))); r.laps.forEach(v => ev.push(emit('lap', x.rider, v))); ev.push(emit('finish', x.rider, r.end)); ui.undo = ev; toast(t('toast.gpsAdded', { name: rname(x.rider), time: fmt(r.end - r.start) }), undoBtn()); }
+  gpsadd(d) { if (!guard()) return; const x = (ui.det || {})[d.id]; if (!x || !x.rider) return; const r = x.r, ev = [emit('start', x.rider, r.start)]; r.splits.forEach(v => ev.push(emit('split', x.rider, v))); r.laps.forEach(v => ev.push(emit('lap', x.rider, v))); ev.push(emit('finish', x.rider, r.end)); toast(t('toast.gpsAdded', { name: rname(x.rider), time: fmt(r.end - r.start) })); }
 };
 
 /* forms */
@@ -130,12 +122,12 @@ const F = {
   lapedit() { const x = R.find(q => q.id === ui.runId), ms = parseTime($('le-time').value), L = x ? lapTimes(x) : []; if (!x || !guard() || L[ui.lapI] == null) return; if (!ms) { toast(t('lock.invalid')); return; }
     const end = [...x.laps, x.end][ui.lapI], delta = ms - L[ui.lapI], ev = [];
     if (delta) (db.events[ui.sid] || []).filter(e => x.evs.includes(e.id) && e.type !== 'start' && e.ts >= end).forEach(e => { ev.push(emit('void', x.riderId, now(), e.id)); ev.push(emit(e.type, x.riderId, e.ts + delta, e.target)); });
-    ui.undo = ev; ui.sheet = null; render(); toast(t('results.lapFixed', { i: ui.lapI + 1, name: rname(x.riderId), time: fmt(ms) }), undoBtn()); },
+    ui.sheet = null; render(); toast(t('results.lapFixed', { i: ui.lapI + 1, name: rname(x.riderId), time: fmt(ms) })); },
   runedit() { const x = R.find(q => q.id === ui.runId), ms = parseTime($('re-time').value); if (!x || !guard()) return; if (!ms) { toast(t('lock.invalid')); return; }
-    const c = closing(x), ev = []; if (c) ev.push(emit('void', x.riderId, now(), c.id)); ev.push(emit('finish', x.riderId, x.start + ms)); ui.undo = ev; ui.sheet = null; render(); toast(t('lock.fixed', { name: rname(x.riderId), time: fmt(ms) }), undoBtn()); },
+    const c = closing(x), ev = []; if (c) ev.push(emit('void', x.riderId, now(), c.id)); ev.push(emit('finish', x.riderId, x.start + ms)); ui.sheet = null; render(); toast(t('lock.fixed', { name: rname(x.riderId), time: fmt(ms) })); },
   runadd() { const s = cur(), r = $('ra-rider').value, ms = parseTime($('ra-time').value); if (!s || !r || !guard()) return; if (!ms) { toast(t('lock.invalid')); return; }
     const evs = db.events[ui.sid] || [], base = evs.length ? Math.max(...evs.map(e => +e.ts)) + 60000 : new Date(s.date + 'T12:00:00').getTime();   // after the existing runs, so the order stays right
-    ui.undo = [emit('start', r, base), emit('finish', r, base + ms)]; ui.sheet = null; render(); toast(t('lock.added', { name: rname(r), time: fmt(ms) }), undoBtn()); },
+    emit('start', r, base); emit('finish', r, base + ms); ui.sheet = null; render(); toast(t('lock.added', { name: rname(r), time: fmt(ms) })); },
   async auth() {
     const email = $('l-mail').value.trim().toLowerCase(), pass = $('l-pass') ? $('l-pass').value : '', redirect = location.origin + location.pathname;
     if (!sb) { toast(t('setup.libMissing')); return; }
@@ -217,8 +209,6 @@ function importRiders(rows) {
 const csvRows = txt => txt.replace(/^﻿/, '').split(/\r?\n/).map(l => l.split(/[;,\t]/).map(c => c.trim().replace(/^"|"$/g, ''))).filter(r => r[0] && !/^(name|nom|prénom|prenom|vorname)$/i.test(r[0]));
 document.addEventListener('change', (/** @type {any} */ e) => {
   if (layoutChange(e.target)) return;   // a field of the layout editor (layouts.js)
-  if (/^sc-.+-theme$/.test(e.target.id)) { const c = e.target.closest('.scr'), th = e.target.value === 'light' ? 'light' : 'dark';   // colours shown in the shade of the theme
-    if (c) c.querySelectorAll('.sw[data-dark]').forEach((/** @type {HTMLElement} */ b) => { b.style.setProperty('--c', b.dataset[th]); }); return; }
   if (/^sc-.+-lay$/.test(e.target.id)) { const c = e.target.closest('.scr'); if (c) c.classList.toggle('has-lay', !!e.target.value); return; }   // a layout replaces the simple display: hide its fields
   const id = e.target.id, s = cur();
   if (e.target.dataset && e.target.dataset.opt) { ui.exp[e.target.dataset.opt] = e.target.checked; render(); return; }

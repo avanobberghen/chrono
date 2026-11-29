@@ -556,8 +556,8 @@ self.CHRONO_LANGS.en = {
   'live.text': "Text size",
   'live.textNormal': "normal",
   'live.textHelp': "Size of the results on this screen. On a computer plugged into the screen, the + and − keys adjust it too (0 goes back to the setting).",
-  'live.band': "Colour of the zone titles",
   'band.club': "Club colour (default)",
   'band.blue': "Blue", 'band.navy': "Navy", 'band.teal': "Teal", 'band.green': "Green", 'band.olive': "Olive", 'band.orange': "Orange",
   'band.red': "Red", 'band.raspberry': "Raspberry", 'band.violet': "Violet", 'band.plum': "Plum", 'band.slate': "Slate", 'band.graphite': "Graphite",
+  'lay.band': "Colour of the zone titles",
 };

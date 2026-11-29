@@ -34,11 +34,20 @@ const pcts = (list, k) => { const s = list.reduce((a, x) => a + (x[k] || 1), 0);
 /** The grid drawn as boxes. @param {Layout} L @param {boolean} edit with selection and drag bars */
 function gridHtml(L, edit) {
   const rows = L.grid.rows, on = edit ? zsels() : [];
-  return `<div class="lgrid o-${L.orientation}${edit ? ' edit' : ''}" ${edit ? 'id="lay-canvas"' : ''}>${rows.map((row, r) =>
+  const band = CORE.bands.find(b => b.id === L.grid.band);
+  return `<div class="lgrid o-${L.orientation}${edit ? ' edit' : ''}" ${edit ? 'id="lay-canvas"' : ''}${band ? ` style="--band:${band.dark}"` : ''}>${rows.map((row, r) =>
     `${r && edit ? `<div class="hdl h" data-r="${r - 1}" title="${t('lay.drag')}"></div>` : ''}<div class="lrow" data-r="${r}" style="flex-grow:${row.h || 1}">${row.cols.map((col, c) =>
       `${c && edit ? `<div class="hdl v" data-r="${r}" data-c="${c - 1}" title="${t('lay.drag')}"></div>` : ''}<${edit ? 'button' : 'div'} class="lcell z-${col.zone.type}${on.some(([a, b]) => a === r && b === c) ? ' sel' : ''}" style="flex-grow:${col.w || 1}"${edit ? ` data-act="zsel" data-r="${r}" data-c="${c}"` : ''}><b>${esc(zoneLabel(col.zone))}</b>${edit ? `<small>${t('lay.z.' + col.zone.type)}</small>` : ''}</${edit ? 'button' : 'div'}>`).join('')}</div>`).join('')}</div>`;
 }
 
+/** Colour of the zone titles: the club colour, or one of CORE.bands. Each swatch shows its two shades
+    (dark screens on the left, light screens on the right), since the theme is chosen per screen. @param {Layout} L */
+function bandPicker(L) {
+  const cur = CORE.bands.some(b => b.id === L.grid.band) ? L.grid.band : '';
+  const sw = (b, label) => { const on = String(cur === (b ? b.id : ''));
+    return `<button type="button" class="sw${b ? '' : ' club'}" role="radio" aria-pressed="${on}" aria-checked="${on}" title="${esc(label)}" aria-label="${esc(label)}" data-act="layband" data-id="${b ? b.id : ''}"${b ? ` style="--c:${b.dark};--c2:${b.light}"` : ''}></button>`; };
+  return `<div class="field">${t('lay.band')}<div class="swatches" role="radiogroup" aria-label="${esc(t('lay.band'))}">${sw(null, t('band.club'))}${CORE.bands.map(b => sw(b, t('band.' + b.id))).join('')}</div></div>`;
+}
 /** Admin > Live > Layouts: the list, or the editor when one is open. */
 function layoutsView() {
   if (noScreens || noLayouts) return `<div class="hint lock on">${t('lay.needDb')}</div>`;
@@ -69,6 +78,7 @@ function layoutEditor(L) {
       <div class="field">${t('lay.orientation')}<div class="seg">${['landscape', 'portrait'].map(o => `<button aria-pressed="${L.orientation === o}" data-act="layori" data-id="${o}">${t('lay.o.' + o)}</button>`).join('')}</div></div>
       <label class="field">${t('lay.kind')}<select id="lay-kind">${kinds.map(k => `<option value="${k}" ${(L.kind || '') === k ? 'selected' : ''}>${k ? t('kind.' + k) : t('lay.anyKind')}</option>`).join('')}</select></label>
     </div>
+    ${bandPicker(L)}
     <div class="ledmain">
       <div class="ledcanvas">${gridHtml(L, true)}<div class="note">${t('lay.canvasHelp')}</div></div>
       <div class="ledside">
@@ -138,6 +148,7 @@ const LA = {
     }
     ui.zs = at; ui.zm = []; },
   zone1() { ui.zm = []; },
+  layband(d) { if (!ui.lay) return; if (CORE.bands.some(b => b.id === d.id)) ui.lay.grid.band = d.id; else delete ui.lay.grid.band; },
   zaddcol() { const { row, c, r } = zsel(); row.cols.splice(c + 1, 0, { w: row.cols[c].w || 1, zone: newZone() }); ui.zs = [r, c + 1]; ui.zm = []; },
   zaddrow() { const { L, r } = zsel(); L.grid.rows.splice(r + 1, 0, { h: L.grid.rows[r].h || 1, cols: [{ w: 1, zone: newZone() }] }); ui.zs = [r + 1, 0]; ui.zm = []; },
   zdelz() { const L = ui.lay, sel = zsels(), all = L.grid.rows.reduce((a, x) => a + x.cols.length, 0); if (sel.length >= all) return;

@@ -111,7 +111,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await shot(page, 's12-layout-portrait');
   ok(await page.evaluate(() => document.body.classList.contains('tv-dark')), 'dark theme by default');
   ok(await page.$$eval('.zn[data-k="0-0"] .medal', m => m.length === 3 && m[0].classList.contains('m1') && m[0].textContent === '1'), 'positions 1 to 3 shown as medals');
-  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: { theme: 'light', band: 'green' }, updated_at: new Date().toISOString() })); await wait(1200);
+  await page.evaluate(() => { self.FAKE.tables.layouts.forEach(l => { l.grid.band = 'green'; }); self.FAKE.update('screens', 'ecran1', { options: { theme: 'light' }, updated_at: new Date().toISOString() }); }); await wait(1200);
   ok(await page.evaluate(() => document.body.classList.contains('tv-light') && getComputedStyle(document.body).backgroundColor === 'rgb(220, 227, 236)'), 'light theme chosen in Admin');
   ok(await page.$eval('.zn .zh', el => getComputedStyle(el).backgroundColor) === 'rgb(23, 99, 58)', 'green title bands, light shade');
   await shot(page, 's13-layout-light');

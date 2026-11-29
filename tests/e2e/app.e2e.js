@@ -99,8 +99,15 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await a.click('[data-act="tab"][data-id="chrono"]'); await wait(200);
   const nT = await F(a, () => self.FAKE.tables.events.filter(e => e.type === 'trial').length);
   await a.evaluate(() => { const A = self.__chrono.A, ui = self.__chrono.ui, r = self.__chrono.db.sessions.find(s => s.id === ui.sid).rider_ids[0];
-    A.topen({ id: r }); A.tgo({ id: r }); A.tstop({ id: r }); A.tgate({ id: r, i: '0' }); A.tfin({ id: r }); self.__chrono.render(); });
+    A.topen({ id: r }); A.tgo({ id: r }); self.__chrono.render(); });
+  await wait(200);
+  const gap = await a.evaluate(() => { const p = document.querySelector('.pen .act[data-d="1"]'), s = document.querySelector('.act.stop[data-act="tstop"]'); return p && s ? s.getBoundingClientRect().top - p.getBoundingClientRect().bottom : -1; });
+  ok(gap >= 40, 'Stop is well apart from the penalty button (' + Math.round(gap) + ' px)');
+  await shot(a, 'a3b-trial-judging');
+  await a.evaluate(() => { const A = self.__chrono.A, ui = self.__chrono.ui, r = self.__chrono.db.sessions.find(s => s.id === ui.sid).rider_ids[0];
+    A.tstop({ id: r }); A.tgate({ id: r, i: '0' }); A.tfin({ id: r }); self.__chrono.render(); });
   await wait(700);
+  ok(!(await a.$('.toast')), 'no pop-up after saving a passage');
   ok((await F(a, () => self.FAKE.tables.events.filter(e => e.type === 'trial').length)) === nT + 1, 'trial passage judged and saved');
   ok(errs.length === e0, 'no error while judging');
   // ---------- computer layout: side menu and profile ----------
@@ -166,21 +173,21 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await d.click('#lay-canvas .lcell[data-r="0"][data-c="0"]', { modifiers: ['Control'] }); await wait(100);
   ok((await d.$$('#lay-canvas .lcell.sel')).length === 1, 'Ctrl + click again takes the zone out of the choice');
   await d.click('[data-act="layori"][data-id="portrait"]'); await d.selectOption('#lay-kind', 'trial'); await wait(100);
+  await d.click('[data-act="layband"][data-id="violet"]'); await wait(100);
+  ok((await d.$$('[data-act="layband"][aria-pressed="true"]')).length === 1 && (await d.inputValue('#lay-name')) === 'Test U11', 'zone title colour chosen in the layout');
+  await shot(d, 'a8b-layout-colour');
   await shot(d, 'a8-layout-editor');
   await d.click('[data-act="laysave"]'); await wait(500);
   const saved = await F(d, () => self.FAKE.tables.layouts.find(l => l.name === 'Test U11'));
-  ok(saved && saved.orientation === 'portrait' && saved.kind === 'trial' && saved.grid.rows.length === 2 && saved.grid.rows[0].cols[1].zone.category === 'U11' && saved.grid.rows[0].cols[1].zone.gender === 'F' && saved.grid.rows[1].cols[0].zone.message === 'Bravo à tous', 'layout saved with its zones');
+  ok(saved && saved.orientation === 'portrait' && saved.kind === 'trial' && saved.grid.rows.length === 2 && saved.grid.rows[0].cols[1].zone.category === 'U11' && saved.grid.rows[0].cols[1].zone.gender === 'F' && saved.grid.rows[1].cols[0].zone.message === 'Bravo à tous' && saved.grid.band === 'violet', 'layout saved with its zones');
   ok((await d.$$('.zcard.lay')).length === 2, 'back to the list after saving');
   // ---------- screens: orientation and layout ----------
   await d.click('[data-act="go"][data-id="live"]'); await wait(300);
   await d.selectOption('#sc-ecran1-lay', S.LAYOUT); await d.selectOption('#sc-ecran1-ori', 'landscape'); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);
   ok((await F(d, () => self.FAKE.tables.screens[0].layout_id)) !== S.LAYOUT && (await d.textContent('.toast')).toLowerCase().includes('vertical'), 'portrait layout refused on a landscape screen');
-  await d.selectOption('#sc-ecran1-ori', 'portrait'); await d.selectOption('#sc-ecran1-turn', 'left'); await d.click('[data-act="scband"][data-id="ecran1"][data-band="violet"]'); await wait(100);
-  ok((await d.$$('[data-act="scband"][data-id="ecran1"][aria-pressed="true"]')).length === 1 && (await d.$eval('#sc-ecran1-turn', el => el.value)) === 'left', 'colour chosen, other settings kept');
-  await shot(d, 'a9-screen-colours');
+  await d.selectOption('#sc-ecran1-ori', 'portrait'); await d.selectOption('#sc-ecran1-turn', 'left');
   await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(400);
   ok((await F(d, () => self.FAKE.tables.screens[0].options.turn)) === 'left', 'picture rotation saved with the screen');
-  ok((await F(d, () => self.FAKE.tables.screens[0].options.band)) === 'violet', 'title colour saved with the screen');
   ok(await d.$eval('#sc-ecran1-view', el => el.offsetParent === null) && await d.$eval('#sc-ecran1-msg', el => el.offsetParent === null) && await d.$eval('#sc-ecran1-rot', el => el.offsetParent !== null), 'with a layout: simple display settings hidden, page change kept');
   const scr1 = await F(d, () => self.FAKE.tables.screens[0]); ok(scr1.layout_id === S.LAYOUT && scr1.orientation === 'portrait', 'screen gets the layout and the portrait orientation');
   const lid = saved.id; await d.selectOption('#sc-ecran1-lay', lid); await d.selectOption('#sc-ecran1-sid', S.T); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);

@@ -93,7 +93,6 @@ function toast(msg, btn, ms) {
   d.innerHTML = '<span>' + esc(msg) + '</span>' + [].concat(btn || []).map(b => `<button data-act="${b.act}" ${b.id ? `data-id="${b.id}"` : ''} class="${b.cls || ''}">${esc(b.label)}</button>`).join(''); document.body.appendChild(d);
   if (ms !== 0) toastT = setTimeout(() => d.remove(), ms || (btn ? 7000 : 5000));
 }
-const undoBtn = () => ({ act: 'undo', label: t('common.undo') });
 const tapTs = () => (downTs && now() - downTs < 1500) ? downTs : now();
 /** @param {Session} s @param {string[]} ids */
 const setRiders = (s, ids) => { s.rider_ids = ids; save('sessions'); queue({ k: 'upd', t: 'sessions', id: s.id, patch: { rider_ids: ids } }); };

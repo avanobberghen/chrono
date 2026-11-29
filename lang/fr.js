@@ -550,8 +550,8 @@ self.CHRONO_LANGS.fr = {
   'live.text': "Taille du texte",
   'live.textNormal': "normal",
   'live.textHelp': "Taille des résultats sur cet écran. Sur un ordinateur branché à l'écran, les touches + et − l'ajustent aussi (0 revient au réglage).",
-  'live.band': "Couleur des en-têtes de zone",
   'band.club': "Couleur du club (par défaut)",
   'band.blue': "Bleu", 'band.navy': "Marine", 'band.teal': "Turquoise", 'band.green': "Vert", 'band.olive': "Olive", 'band.orange': "Orange",
   'band.red': "Rouge", 'band.raspberry': "Framboise", 'band.violet': "Violet", 'band.plum': "Prune", 'band.slate': "Ardoise", 'band.graphite': "Graphite",
+  'lay.band': "Couleur des titres de zone",
 };

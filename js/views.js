@@ -97,7 +97,6 @@ function liveView() {
       ${f(t('live.theme'), sel(`sc-${id}-theme`, ['dark', 'light'].map(x => opt(x, t('theme.' + x), (o.theme || 'dark') === x)).join('')))}
       ${f(t('live.text'), sel(`sc-${id}-text`, TEXT_SIZES.map(x => opt(String(x), x + ' %' + (x === 100 ? ' · ' + t('live.textNormal') : ''), (+o.text || 100) === x)).join('')))}
       ${f(`<span title="${esc(t('live.rotateHelp'))}">${t('live.rotate')}</span>`, `<input id="sc-${id}-rot" type="number" min="4" max="120" inputmode="numeric" value="${+o.rotate_s || 10}" aria-describedby="sc-${id}-roth">`)}
-      ${bandPicker(id, o)}
       ${f(t('live.viewNoLayout'), sel(`sc-${id}-view`, VIEWS.map(v => opt(v, t('live.view.' + v), v === sc.view)).join('')), 'nolay')}
       ${f(t('cat.label'), sel(`sc-${id}-cat`, opt('', t('cat.all')) + [...new Set([...cats, o.category].filter(Boolean))].map(c => opt(c, esc(c), c === o.category)).join('')), 'nolay')}
       ${f(t('live.message'), `<input id="sc-${id}-msg" value="${esc(o.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}">`, 'sm2 nolay')}
@@ -117,16 +116,6 @@ function liveView() {
       <div class="note">${t('live.addHelp')}</div>
     </form>`;
 }
-/** Colour of the zone title bands of a screen: the club colour, or one of CORE.bands (shown in the shade of the screen's theme).
- *  Buttons, not a select, so the colours can be seen; the choice is kept in a hidden field read by screenForm.
- * @param {string} id @param {ScreenOptions} o */
-function bandPicker(id, o) {
-  const th = o.theme === 'light' ? 'light' : 'dark', cur = CORE.bands.some(b => b.id === o.band) ? o.band : '';
-  const sw = (b, label) => `<button type="button" class="sw${b ? '' : ' club'}" role="radio" aria-pressed="${cur === (b ? b.id : '')}" aria-checked="${cur === (b ? b.id : '')}" title="${esc(label)}" aria-label="${esc(label)}"
-    data-act="scband" data-id="${id}" data-band="${b ? b.id : ''}"${b ? ` data-dark="${b.dark}" data-light="${b.light}" style="--c:${b[th]}"` : ''}></button>`;
-  return `<div class="field full">${t('live.band')}<input type="hidden" id="sc-${id}-band" value="${cur}">
-    <div class="swatches" role="radiogroup" aria-label="${esc(t('live.band'))}">${sw(null, t('band.club'))}${CORE.bands.map(b => sw(b, t('band.' + b.id))).join('')}</div></div>`;
-}
 /** What the Live card of a screen says. @param {string} id @returns {Partial<ScreenRow>} */
 function screenForm(id) {
   const v = k => { const el = $('sc-' + id + '-' + k); return el ? el.value : ''; };
@@ -134,7 +123,6 @@ function screenForm(id) {
   if (v('cat')) o.category = v('cat'); if (v('msg').trim()) o.message = v('msg').trim();
   if (['none', 'right', 'left'].includes(v('turn'))) o.turn = v('turn');
   if (v('theme') === 'light') o.theme = 'light';
-  if (CORE.bands.some(b => b.id === v('band'))) o.band = v('band');
   if (+v('text') && +v('text') !== 100) o.text = Math.min(300, Math.max(50, +v('text')));
   const f = { session_id: v('sid') || null, view: VIEWS.includes(v('view')) ? v('view') : 'general', options: o };
   if (!noLayouts && $('sc-' + id + '-ori')) { f.orientation = v('ori') === 'portrait' ? 'portrait' : 'landscape'; f.layout_id = v('lay') || null; }

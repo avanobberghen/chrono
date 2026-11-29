@@ -60,10 +60,10 @@ function screenTheme() {
   const o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
   return o.theme === 'light' ? 'light' : 'dark';
 }
-/** Colour of the zone title bands, chosen per screen (none: the club colour). */
+/** Colour of the zone title bands, chosen in the display layout (none: the club colour). */
 function screenBand() {
-  const o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
-  return CORE.bands.find(b => b.id === o.band) || null;
+  const L = LOCAL ? (st.local && st.local.layout) : st.layout, id = L && L.grid && L.grid.band;
+  return CORE.bands.find(b => b.id === id) || null;
 }
 function theme() {
   const want = screenTheme(), band = screenBand(), key = want + '|' + (band ? band.id : ''); if (key === themeNow) return; themeNow = key;

@@ -91,7 +91,7 @@ const $ = id => document.getElementById(id);
 
 /* ---------- screen state ---------- */
 const ui = { view: db.me ? 'home' : 'login', sid: null, tab: 'chrono', poste: L.get('poste', 'start'), sheet: null, adminTab: 'youth',
-  multi: false, sel: [], showArch: false, det: {}, cat: '', exp: { analysis: true, map: true, track: true, runs: false }, pdf: null, loginMode: 'in', undo: null, confirmDel: false, busy: false, tzone: L.get('tzone', null), tedit: null, zdel: null };
+  multi: false, sel: [], showArch: false, det: {}, cat: '', exp: { analysis: true, map: true, track: true, runs: false }, pdf: null, loginMode: 'in', confirmDel: false, busy: false, tzone: L.get('tzone', null), tedit: null, zdel: null };
 const app = $('app');
 /** @type {Run[]} */
 let R = [];

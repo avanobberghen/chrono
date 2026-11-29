@@ -245,7 +245,7 @@ The gender of each rider is set in **Admin > Riders** (when adding a rider, by t
 
 Each screen is **Dark** (default) or **Light**: choose it when adding the screen, or later on its card (**Screen theme**). Both use strong contrast (bold zone titles on a coloured band, rows in alternate shades, thick borders between zones) so that the results stay readable outdoors; light suits a sunny place, dark a hall or the evening. `&theme=light` or `&theme=dark` in the screen's link overrides it for that device.
 
-**Colour of the zone titles**: the club colour by default, or one of 12 colours (blue, navy, teal, green, olive, orange, red, raspberry, violet, plum, slate, graphite), chosen on the screen's card. Each colour has a shade for dark screens and one for light screens, always with white text (contrast at least 4.9:1). Positions 1, 2 and 3 are shown as gold, silver and bronze medals.
+**Colour of the zone titles**: the club colour by default, or one of 12 colours (blue, navy, teal, green, olive, orange, red, raspberry, violet, plum, slate, graphite), chosen in the display layout (above the zones). Each colour has a shade for dark screens and one for light screens, always with white text (contrast at least 4.9:1). Positions 1, 2 and 3 are shown as gold, silver and bronze medals.
 
 ### Text size
 
@@ -296,7 +296,9 @@ A screen set to **Portrait** shows a layout made for an upright screen. How the 
 
 ## Abandons (DNF)
 
-**DNF** (shown as *ABD* in French) is offered after **Stop**: at the **Start/Finish** post, with Lap and Finish; at the **Finish** post, in the message that confirms the time (next to Undo), which turns the run just stopped into a DNF. Later, use **DNF** on the run in Results. The run is closed without a time: it does not count in times, averages or rankings, but appears as "DNF" in the results, the `.csv` export and the PDF (a DNF column in the ranking; riders with only DNFs are listed at the end). The **Undo** banner and the **Delete** button in Results work as for any run. No database change is needed.
+**DNF** (shown as *ABD* in French) is offered after **Stop**: at the **Start/Finish** post, with Lap and Finish; at the **Finish** post, use **DNF** on the run in Results. The run is closed without a time: it does not count in times, averages or rankings, but appears as "DNF" in the results, the `.csv` export and the PDF (a DNF column in the ranking; riders with only DNFs are listed at the end). The **Delete** button in Results works as for any run.
+
+Taps are recorded without a confirmation message (no **Undo** pop-up, which got in the way of the next tap): a mistaken start, finish or trial passage is deleted or corrected in **Results**. No database change is needed.
 
 ## Categories
 

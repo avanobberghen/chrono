@@ -55,8 +55,7 @@ interface ScreenOptions { category?: string; rotate_s?: number; message?: string
   theme?: 'dark' | 'light';
   /** size of the results text in %, 100 when not set */
   text?: number;
-  /** colour of the zone title bands, an id of CHRONO_CORE.bands; the club colour when not set */
-  band?: string; }
+}
 /** One result screen (table screens), driven from Admin > Live. (Not "Screen": that name is the browser's window.screen.) */
 interface ScreenRow { id: string; name: string; session_id: string | null; view: ScreenView; options: ScreenOptions; live: boolean; updated_at?: string;
   orientation?: 'landscape' | 'portrait';
@@ -78,7 +77,8 @@ interface Layout {
   id: string | null; name: string;
   orientation: 'landscape' | 'portrait';
   kind: 'course' | 'circuit' | 'trial' | null;
-  grid: { rows: { h: number; cols: { w: number; zone: LayoutZone }[] }[] };
+  /** band: colour of the zone titles, an id of CHRONO_CORE.bands (the club colour when not set) */
+  grid: { rows: { h: number; cols: { w: number; zone: LayoutZone }[] }[]; band?: string };
   updated_at?: string;
 }
 /** A ranking published by the competition PC (published_results.payload), or the file live.json in local mode. */

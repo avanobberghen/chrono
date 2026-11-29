@@ -155,8 +155,8 @@ const TA = {
     save('live'); },
   tfin(d) { if (!guard()) return; const l = liveOf(ui.sid, d.id); if (!l || (l.st !== 'stop' && l.st !== 'over')) return;
     const data = { z: l.z.id, zn: l.z.name, g: l.z.gates.map((p, i) => [p, l.gates[i] ? 1 : 0]), pen: l.pen, max: l.z.pen, lim: l.z.time, ms: Math.min(l.acc, l.z.time), over: l.st === 'over' ? l.why : null };
-    const e = emit('trial', d.id, now(), null, data); setLive(ui.sid, d.id, null); ui.undo = [e];
-    toast(t('trial.saved', { name: rname(d.id), pts: tpts(data) }), undoBtn()); },
+    emit('trial', d.id, now(), null, data); setLive(ui.sid, d.id, null);
+    },
   tedit(d) { if (!guard()) return; const p = trialsOf(ui.sid).find(x => x.id === d.id); if (!p) return; ui.tedit = JSON.parse(JSON.stringify(p)); ui.sheet = 'tedit'; },
   tegate(d) { const x = ui.tedit; if (x) x.g[+d.i][1] = x.g[+d.i][1] ? 0 : 1; },
   tepen(d) { const x = ui.tedit; if (x) x.pen = Math.max(0, Math.min(x.max, x.pen + +d.d)); },
