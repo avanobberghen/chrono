@@ -33,10 +33,10 @@ const pcts = (list, k) => { const s = list.reduce((a, x) => a + (x[k] || 1), 0);
 
 /** The grid drawn as boxes. @param {Layout} L @param {boolean} edit with selection and drag bars */
 function gridHtml(L, edit) {
-  const rows = L.grid.rows, [sr, sc] = ui.zs || [0, 0];
+  const rows = L.grid.rows, on = edit ? zsels() : [];
   return `<div class="lgrid o-${L.orientation}${edit ? ' edit' : ''}" ${edit ? 'id="lay-canvas"' : ''}>${rows.map((row, r) =>
-    `${r && edit ? `<div class="hdl h" data-r="${r - 1}" title="${t('lay.drag')}"></div>` : ''}<div class="lrow" style="flex-grow:${row.h || 1}">${row.cols.map((col, c) =>
-      `${c && edit ? `<div class="hdl v" data-r="${r}" data-c="${c - 1}" title="${t('lay.drag')}"></div>` : ''}<${edit ? 'button' : 'div'} class="lcell z-${col.zone.type}${edit && r === sr && c === sc ? ' sel' : ''}" style="flex-grow:${col.w || 1}"${edit ? ` data-act="zsel" data-r="${r}" data-c="${c}"` : ''}><b>${esc(zoneLabel(col.zone))}</b>${edit ? `<small>${t('lay.z.' + col.zone.type)}</small>` : ''}</${edit ? 'button' : 'div'}>`).join('')}</div>`).join('')}</div>`;
+    `${r && edit ? `<div class="hdl h" data-r="${r - 1}" title="${t('lay.drag')}"></div>` : ''}<div class="lrow" data-r="${r}" style="flex-grow:${row.h || 1}">${row.cols.map((col, c) =>
+      `${c && edit ? `<div class="hdl v" data-r="${r}" data-c="${c - 1}" title="${t('lay.drag')}"></div>` : ''}<${edit ? 'button' : 'div'} class="lcell z-${col.zone.type}${on.some(([a, b]) => a === r && b === c) ? ' sel' : ''}" style="flex-grow:${col.w || 1}"${edit ? ` data-act="zsel" data-r="${r}" data-c="${c}"` : ''}><b>${esc(zoneLabel(col.zone))}</b>${edit ? `<small>${t('lay.z.' + col.zone.type)}</small>` : ''}</${edit ? 'button' : 'div'}>`).join('')}</div>`).join('')}</div>`;
 }
 
 /** Admin > Live > Layouts: the list, or the editor when one is open. */
@@ -55,6 +55,7 @@ function layoutsView() {
 /** @param {Layout} L */
 function layoutEditor(L) {
   const [r, c] = ui.zs || [0, 0], row = L.grid.rows[r] || L.grid.rows[0], col = row.cols[c] || row.cols[0], z = col.zone;
+  const many = zsels().length, all = L.grid.rows.reduce((a, x) => a + x.cols.length, 0);
   const cats = [...new Set(db.riders.map(x => x.category).filter(Boolean).concat(z.category ? [z.category] : []))].sort(byNat);
   const kinds = ['', ...KINDS];
   const ss = [...db.sessions].filter(s => !s.archived).sort((a, b) => a.date < b.date ? 1 : -1);
@@ -68,15 +69,17 @@ function layoutEditor(L) {
       <div class="ledcanvas">${gridHtml(L, true)}<div class="note">${t('lay.canvasHelp')}</div></div>
       <div class="ledside">
         <div class="tools"><button class="ghost" data-act="zaddcol">${t('lay.addCol')}</button><button class="ghost" data-act="zaddrow">${t('lay.addRow')}</button>
-          <button class="ghost" data-act="zeven">${t('lay.even')}</button><button class="ghost danger" data-act="zdelz" ${L.grid.rows.length === 1 && row.cols.length === 1 ? 'disabled' : ''}>${t('lay.delZone')}</button></div>
-        <div class="note">${t('lay.sizes', { row: pcts(L.grid.rows, 'h')[r], col: pcts(row.cols, 'w')[c] })}</div>
-        <h2>${t('lay.zone')}</h2>
+          <button class="ghost" data-act="zeven">${t('lay.even')}</button><button class="ghost danger" data-act="zdelz" ${many >= all ? 'disabled' : ''}>${t(many > 1 ? 'lay.delZones' : 'lay.delZone', { n: many })}</button></div>
+        <h2>${many > 1 ? t('lay.zonesN', { n: many }) : t('lay.zone')}${many > 1 ? ` <button class="linkish" data-act="zone1">${t('lay.selOne')}</button>` : ''}</h2>
+        <div class="zrow"><label class="field">${t('lay.width')}<input id="z-w" type="number" min="5" max="95" inputmode="numeric" value="${pcts(row.cols, 'w')[c]}" ${row.cols.length < 2 ? 'disabled' : ''}></label>
+          <label class="field">${t('lay.height')}<input id="z-h" type="number" min="5" max="95" inputmode="numeric" value="${pcts(L.grid.rows, 'h')[r]}" ${L.grid.rows.length < 2 ? 'disabled' : ''}></label></div>
+        ${many > 1 ? `<div class="note">${t('lay.manyHelp')}</div>` : ''}
         <label class="field">${t('lay.ztype')}<select id="z-type">${ZTYPES.map(k => `<option value="${k}" ${z.type === k ? 'selected' : ''}>${t('lay.z.' + k)}</option>`).join('')}</select></label>
         ${z.type === 'ranking' || z.type === 'last' ? `<div class="zrow"><label class="field">${t('cat.label')}<select id="z-cat"><option value="">${t('cat.all')}</option>${cats.map(k => `<option value="${esc(k)}" ${k === z.category ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></label>
           <label class="field">${t('gender.label')}<select id="z-gen">${['', 'F', 'M'].map(g => `<option value="${g}" ${g === (z.gender || '') ? 'selected' : ''}>${g ? t('gender.' + g + 'pl') : t('gender.all')}</option>`).join('')}</select></label></div>` : ''}
-        ${z.type === 'message' ? `<label class="field">${t('live.message')}<input id="z-msg" value="${esc(z.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}"></label>` : ''}
-        <label class="field">${t('lay.ztitle')}<input id="z-title" value="${esc(z.title || '')}" placeholder="${esc(zoneLabel({ ...z, title: '' }))}" autocomplete="off"></label>
-        <div class="note">${t('lay.titleHelp')}</div>
+        ${z.type === 'message' && many < 2 ? `<label class="field">${t('live.message')}<input id="z-msg" value="${esc(z.message || '')}" maxlength="140" placeholder="${t('live.messageHint')}"></label>` : ''}
+        ${many > 1 ? '' : `<label class="field">${t('lay.ztitle')}<input id="z-title" value="${esc(z.title || '')}" placeholder="${esc(zoneLabel({ ...z, title: '' }))}" autocomplete="off"></label>
+        <div class="note">${t('lay.titleHelp')}</div>`}
       </div>
     </div>
     <div class="tools ledbar"><button class="primary" data-act="laysave">${t('common.save')}</button><button class="ghost" data-act="layclose">${t('common.cancel')}</button>
@@ -85,22 +88,58 @@ function layoutEditor(L) {
 }
 
 /* ---------- editing (actions are merged into A in actions.js) ---------- */
-/** The selected cell. */
+/** The selected cell (the one clicked last). */
 function zsel() { const L = ui.lay, [r, c] = ui.zs || [0, 0]; const row = L.grid.rows[r]; return { L, r, c, row, col: row.cols[c] }; }
+/** Every chosen zone as [row, column], the one clicked last first. Ctrl (or ⌘ on a Mac) + click chooses several. @returns {number[][]} */
+function zsels() {
+  const L = ui.lay, p = ui.zs || [0, 0], ok = ([r, c]) => !!(L && L.grid.rows[r] && L.grid.rows[r].cols[c]);
+  return [p, ...(ui.zm || []).filter(([r, c]) => r !== p[0] || c !== p[1])].filter(ok);
+}
+/** Shares of a list of sizes (they add up to 1). @param {number[]} ws */
+const shares = ws => { const s = ws.reduce((a, x) => a + x, 0); return ws.map(x => x / s); };
+/** Sizes after giving some items the shares wanted; the other items share what is left, keeping their proportions.
+    null when it cannot be done (nothing left to give or take). @param {number[]} ws @param {Record<number, number>} want */
+function withShares(ws, want) {
+  const idx = Object.keys(want).map(Number), rest = ws.map((_, i) => i).filter(i => !(i in want));
+  idx.forEach(i => { want[i] = Math.min(0.95, Math.max(0.03, want[i])); });
+  const sum = idx.reduce((a, i) => a + want[i], 0); if (!rest.length || sum > 0.97) return null;
+  const O = rest.reduce((a, i) => a + ws[i], 0), n = ws.length;
+  return ws.map((w, i) => Math.round((i in want ? want[i] : (1 - sum) * w / O) * n * 1000) / 1000);
+}
+/** Same width (in % of their row) or height (in % of the screen) for every chosen zone. @param {'w' | 'h'} k @param {number} pc */
+function setSize(k, pc) {
+  const L = ui.lay, s = Math.min(95, Math.max(5, pc)) / 100, sel = zsels();
+  if (k === 'h') {
+    const rs = [...new Set(sel.map(x => x[0]))], want = /** @type {Record<number, number>} */ ({}); rs.forEach(r => { want[r] = s; });
+    const ws = withShares(L.grid.rows.map(x => x.h || 1), want); if (ws) L.grid.rows.forEach((x, i) => { x.h = ws[i]; });
+    return;
+  }
+  L.grid.rows.forEach((row, r) => { const cs = sel.filter(x => x[0] === r).map(x => x[1]); if (!cs.length) return; const want = /** @type {Record<number, number>} */ ({}); cs.forEach(c => { want[c] = s; });
+    const ws = withShares(row.cols.map(x => x.w || 1), want); if (ws) row.cols.forEach((x, i) => { x.w = ws[i]; }); });
+}
 const LA = {
-  laynew() { ui.lay = newLayout(); ui.lay.name = t('lay.untitled'); ui.zs = [0, 0]; },
-  layedit(d) { const L = db.layouts.find(x => x.id === d.id); if (!L) return; ui.lay = JSON.parse(JSON.stringify(L)); ui.zs = [0, 0]; },
-  laydup(d) { const L = db.layouts.find(x => x.id === d.id); if (!L) return; ui.lay = { ...JSON.parse(JSON.stringify(L)), id: null, name: t('dup.copyName', { name: L.name }) }; ui.zs = [0, 0]; },
+  laynew() { ui.lay = newLayout(); ui.lay.name = t('lay.untitled'); ui.zs = [0, 0]; ui.zm = []; },
+  layedit(d) { const L = db.layouts.find(x => x.id === d.id); if (!L) return; ui.lay = JSON.parse(JSON.stringify(L)); ui.zs = [0, 0]; ui.zm = []; },
+  laydup(d) { const L = db.layouts.find(x => x.id === d.id); if (!L) return; ui.lay = { ...JSON.parse(JSON.stringify(L)), id: null, name: t('dup.copyName', { name: L.name }) }; ui.zs = [0, 0]; ui.zm = []; },
   laydel(d) { if (ui.layDel !== d.id) { ui.layDel = d.id; return; } ui.layDel = null;
     return sb.from('layouts').delete().eq('id', d.id).then(async ({ error }) => { if (error) toast(isNetErr(error) ? t('toast.retryLater') : t('toast.refused', { msg: error.message })); await pullLayouts(); await pullScreens(); render(); }); },
   layclose() { ui.lay = null; },
   layori(d) { if (ui.lay) ui.lay.orientation = d.id === 'portrait' ? 'portrait' : 'landscape'; },
-  zsel(d) { ui.zs = [+d.r, +d.c]; },
-  zaddcol() { const { row, c, r } = zsel(); row.cols.splice(c + 1, 0, { w: row.cols[c].w || 1, zone: newZone() }); ui.zs = [r, c + 1]; },
-  zaddrow() { const { L, r } = zsel(); L.grid.rows.splice(r + 1, 0, { h: L.grid.rows[r].h || 1, cols: [{ w: 1, zone: newZone() }] }); ui.zs = [r + 1, 0]; },
-  zdelz() { const { L, row, r, c } = zsel(); if (L.grid.rows.length === 1 && row.cols.length === 1) return;
-    row.cols.splice(c, 1); if (!row.cols.length) L.grid.rows.splice(r, 1);
-    const nr = Math.min(r, L.grid.rows.length - 1); ui.zs = [nr, Math.min(row.cols.length ? c : 0, L.grid.rows[nr].cols.length - 1)]; },
+  zsel(d, e) { const at = [+d.r, +d.c];
+    if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) {   // add the zone to the choice, or take it out
+      const cur = zsels(), has = cur.some(([r, c]) => r === at[0] && c === at[1]);
+      if (has && cur.length > 1) { const left = cur.filter(([r, c]) => r !== at[0] || c !== at[1]); ui.zs = left[0]; ui.zm = left; }
+      else if (!has) { ui.zm = cur.concat([at]); ui.zs = at; }
+      return;
+    }
+    ui.zs = at; ui.zm = []; },
+  zone1() { ui.zm = []; },
+  zaddcol() { const { row, c, r } = zsel(); row.cols.splice(c + 1, 0, { w: row.cols[c].w || 1, zone: newZone() }); ui.zs = [r, c + 1]; ui.zm = []; },
+  zaddrow() { const { L, r } = zsel(); L.grid.rows.splice(r + 1, 0, { h: L.grid.rows[r].h || 1, cols: [{ w: 1, zone: newZone() }] }); ui.zs = [r + 1, 0]; ui.zm = []; },
+  zdelz() { const L = ui.lay, sel = zsels(), all = L.grid.rows.reduce((a, x) => a + x.cols.length, 0); if (sel.length >= all) return;
+    const [r, c] = ui.zs || [0, 0];
+    sel.sort((a, b) => b[0] - a[0] || b[1] - a[1]).forEach(([rr, cc]) => { const row = L.grid.rows[rr]; row.cols.splice(cc, 1); if (!row.cols.length) L.grid.rows.splice(rr, 1); });
+    const nr = Math.min(r, L.grid.rows.length - 1); ui.zs = [nr, Math.min(c, L.grid.rows[nr].cols.length - 1)]; ui.zm = []; },
   zeven() { const { L, row } = zsel(); row.cols.forEach(x => { x.w = 1; }); L.grid.rows.forEach(x => { x.h = 1; }); },
   laypreview() { const L = ui.lay, sid = $('lay-psid') && $('lay-psid').value; if (!L || !L.id || !sid) return;
     window.open(new URL('screen.html?preview=' + encodeURIComponent(L.id) + '&session=' + encodeURIComponent(sid), location.href).href, '_blank', 'noopener'); },
@@ -121,32 +160,61 @@ function layoutChange(el) {
   if (id === 'lay-name') { L.name = el.value; return true; }
   if (id === 'lay-kind') { L.kind = el.value || null; return true; }
   if (!/^z-/.test(id)) return false;
-  const { col } = zsel(), z = col.zone;
-  if (id === 'z-type') { z.type = ZTYPES.includes(el.value) ? el.value : 'ranking'; }
-  if (id === 'z-cat') z.category = el.value;
-  if (id === 'z-gen') z.gender = el.value;
+  const { col } = zsel(), z = col.zone, each = fn => zsels().forEach(([r, c]) => fn(L.grid.rows[r].cols[c].zone));
+  if (id === 'z-w' || id === 'z-h') { const n = parseFloat(el.value); if (n > 0) setSize(id === 'z-w' ? 'w' : 'h', n); }
+  if (id === 'z-type') { const v = ZTYPES.includes(el.value) ? el.value : 'ranking'; each(x => { x.type = v; }); }
+  if (id === 'z-cat') each(x => { x.category = el.value; });
+  if (id === 'z-gen') each(x => { x.gender = el.value; });
   if (id === 'z-msg') z.message = el.value.trim();
   if (id === 'z-title') z.title = el.value.trim();
   el.blur(); render(); return true;
 }
 
-/* Dragging a bar between two zones changes their sizes. The page is not redrawn while dragging. */
+// On a Mac, Ctrl + click opens the context menu instead of clicking: it chooses several zones too
+document.addEventListener('contextmenu', (/** @type {any} */ e) => {
+  const el = e.ctrlKey && e.target.closest && e.target.closest('#lay-canvas [data-act="zsel"]'); if (!el || !ui.lay) return;
+  e.preventDefault(); LA.zsel(el.dataset, { ctrlKey: true }); render();
+});
+
+/* Dragging a bar between two zones changes their sizes. The page is not redrawn while dragging.
+   When several zones are chosen and the bar touches one of them, the other chosen zones change in proportion:
+   e.g. the left column of every row gets wider together. */
 let drag = null;
 document.addEventListener('pointerdown', (/** @type {any} */ e) => {
   const h = e.target.closest && e.target.closest('.hdl'); if (!h || !ui.lay) return;
-  const cv = $('lay-canvas'), v = h.classList.contains('v'), r = +h.dataset.r, c = +h.dataset.c;
-  const L = ui.lay, a = v ? L.grid.rows[r].cols[c] : L.grid.rows[r], b = v ? L.grid.rows[r].cols[c + 1] : L.grid.rows[r + 1], k = v ? 'w' : 'h';
-  const ea = v ? h.previousElementSibling : h.previousElementSibling, eb = h.nextElementSibling;
-  const box = v ? h.parentElement.getBoundingClientRect() : cv.getBoundingClientRect(), list = v ? L.grid.rows[r].cols : L.grid.rows;
-  const total = list.reduce((s, x) => s + (x[k] || 1), 0);
-  drag = { v, a, b, k, ea, eb, x0: e.clientX, y0: e.clientY, size: v ? box.width : box.height, total, wa: a[k] || 1, wb: b[k] || 1 };
+  const cv = $('lay-canvas'), v = h.classList.contains('v'), r = +h.dataset.r, c = +h.dataset.c, L = ui.lay;
+  const box = v ? h.parentElement.getBoundingClientRect() : cv.getBoundingClientRect();
+  const sel = zsels(), isOn = (rr, cc) => sel.some(([a, b]) => a === rr && b === cc);
+  const H0 = L.grid.rows.map(x => x.h || 1), W0 = L.grid.rows.map(x => x.cols.map(y => y.w || 1));
+  // the chosen zone (or row) on either side of the bar, if any: the others follow it
+  let lead = null;
+  if (sel.length > 1) {
+    if (v) lead = isOn(r, c) ? c : isOn(r, c + 1) ? c + 1 : null;
+    else { const rs = new Set(sel.map(x => x[0])); lead = rs.has(r) ? r : rs.has(r + 1) ? r + 1 : null; }
+  }
+  drag = { v, r, c, cv, x0: e.clientX, y0: e.clientY, size: v ? box.width : box.height, H0, W0, sel, lead, H: H0, W: W0 };
   try { h.setPointerCapture(e.pointerId); } catch (err) {}
   e.preventDefault();
 });
 document.addEventListener('pointermove', (/** @type {any} */ e) => {
-  if (!drag) return; const D = drag, d = ((D.v ? e.clientX - D.x0 : e.clientY - D.y0) / D.size) * D.total, sum = D.wa + D.wb, min = sum * 0.1;
-  const na = Math.min(sum - min, Math.max(min, D.wa + d)); D.na = na; D.nb = sum - na;
-  D.ea.style.flexGrow = String(D.na); D.eb.style.flexGrow = String(D.nb);
+  if (!drag) return; const D = drag, list = D.v ? D.W0[D.r] : D.H0, i = D.v ? D.c : D.r, total = list.reduce((a, x) => a + x, 0);
+  const d = ((D.v ? e.clientX - D.x0 : e.clientY - D.y0) / D.size) * total, sum = list[i] + list[i + 1], min = sum * 0.1;
+  const na = Math.min(sum - min, Math.max(min, list[i] + d)), moved = list.slice(); moved[i] = na; moved[i + 1] = sum - na;
+  const H = D.v ? D.H0.slice() : moved, W = D.W0.map((x, r) => D.v && r === D.r ? moved : x.slice());
+  if (D.lead != null) {
+    const f = shares(moved)[D.lead] / shares(list)[D.lead];
+    if (D.v) [...new Set(D.sel.map(x => x[0]))].filter(r => r !== D.r).forEach(r => {
+      const sh = shares(D.W0[r]), want = /** @type {Record<number, number>} */ ({}); D.sel.filter(x => x[0] === r).forEach(([, c]) => { want[c] = sh[c] * f; });
+      const ws = withShares(D.W0[r], want); if (ws) W[r] = ws; });
+    else { const sh = shares(H), rest = [...new Set(D.sel.map(x => x[0]))].filter(r => r !== D.r && r !== D.r + 1);
+      if (rest.length) { const want = { [D.r]: sh[D.r], [D.r + 1]: sh[D.r + 1] }; rest.forEach(r => { want[r] = shares(D.H0)[r] * f; });
+        const ws = withShares(D.H0, want); if (ws) H.splice(0, H.length, ...ws); } }
+  }
+  D.H = H; D.W = W;
+  D.cv.querySelectorAll('.lrow').forEach((/** @type {HTMLElement} */ el) => { const r = +el.dataset.r; el.style.flexGrow = String(H[r]);
+    el.querySelectorAll('.lcell').forEach((/** @type {HTMLElement} */ x) => { x.style.flexGrow = String(W[r][+x.dataset.c]); }); });
 });
-const endDrag = () => { if (!drag) return; const D = drag; drag = null; if (D.na != null) { D.a[D.k] = Math.round(D.na * 1000) / 1000; D.b[D.k] = Math.round(D.nb * 1000) / 1000; } render(); };
+const endDrag = () => { if (!drag) return; const D = drag; drag = null; const L = ui.lay; if (!L) return;
+  const rd = x => Math.round(x * 1000) / 1000;
+  L.grid.rows.forEach((row, r) => { row.h = rd(D.H[r]); row.cols.forEach((col, c) => { col.w = rd(D.W[r][c]); }); }); render(); };
 document.addEventListener('pointerup', endDrag); document.addEventListener('pointercancel', endDrag);

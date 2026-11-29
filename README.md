@@ -232,7 +232,8 @@ A display layout cuts the screen into zones and says what each zone shows, so th
 
 - **Orientation**: landscape or portrait. A layout can only be used on a screen of the same orientation.
 - **Type of session**: course, circuit, trial, or any. A layout made for trial cannot be put on air with a timed session, and the other way round.
-- **Zones**: **+ Column** adds a zone to the right of the chosen one, **+ Row** adds a row below. Drag the bars between zones to change their size; **Even out sizes** makes them equal again.
+- **Zones**: **+ Column** adds a zone to the right of the chosen one, **+ Row** adds a row below. Drag the bars between zones to change their size; **Even out sizes** makes them equal again. **Width** and **Height** (in %) set the size of the chosen zone exactly.
+- **Several zones at once**: Ctrl + click (⌘ + click on a Mac) adds a zone to the choice, or takes it out. Width, height, content, category and gender then apply to every chosen zone, **Delete** removes them all, and dragging a bar next to a chosen zone resizes the other chosen zones in proportion (e.g. choose the left zone of every row, then drag one bar: the whole left column gets wider).
 - **What a zone shows**: a **ranking** or the **latest finishes**, for one category and/or one gender (or all), a **message**, or the club **logo with the time**. The title is optional: without one, the zone is named after what it shows (e.g. "U15 · Girls").
 - **Preview**: once saved, **Open the preview** shows the layout with a session's results, in a new tab, without putting anything on air.
 
@@ -243,6 +244,10 @@ The gender of each rider is set in **Admin > Riders** (when adding a rider, by t
 ### Screen theme
 
 Each screen is **Dark** (default) or **Light**: choose it when adding the screen, or later on its card (**Screen theme**). Both use strong contrast (bold zone titles on a coloured band, rows in alternate shades, thick borders between zones) so that the results stay readable outdoors; light suits a sunny place, dark a hall or the evening. `&theme=light` or `&theme=dark` in the screen's link overrides it for that device.
+
+### Text size
+
+Each screen has a **Text size** (on its card, 70 % to 200 %, 100 % by default) for the results: rankings, zone titles, messages. Bigger text means fewer rows per page; the pages change by themselves. `&text=130` in the screen's link overrides it for that device. On a computer plugged into the screen (HDMI), the **+** and **−** keys make the text bigger or smaller on that computer only, and **0** goes back to the screen's setting.
 
 ### Portrait screens
 

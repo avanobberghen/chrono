@@ -149,6 +149,21 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const bar = await d.$('#lay-canvas .hdl.v'), bb = await bar.boundingBox();
   await d.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await d.mouse.down(); await d.mouse.move(bb.x + bb.width / 2 + 120, bb.y + bb.height / 2, { steps: 5 }); await d.mouse.up(); await wait(200);
   const ws = await F(d, () => self.__chrono.ui.lay.grid.rows[0].cols.map(c => c.w)); ok(ws[0] > ws[1], 'dragging the bar resizes the columns ' + JSON.stringify(ws));
+  // several zones: Ctrl + click, same width, then a drag moves them together
+  await d.click('#lay-canvas .lcell[data-r="1"][data-c="0"]'); await d.click('[data-act="zaddcol"]'); await wait(100);
+  await d.click('#lay-canvas .lcell[data-r="1"][data-c="0"]'); await d.click('#lay-canvas .lcell[data-r="0"][data-c="0"]', { modifiers: ['Control'] }); await wait(100);
+  ok((await d.$$('#lay-canvas .lcell.sel')).length === 2 && (await d.textContent('.ledside h2')).includes('2 zones'), 'Ctrl + click chooses two zones');
+  await d.fill('#z-w', '70'); await d.dispatchEvent('#z-w', 'change'); await wait(100);
+  const share = rows => rows.map(r => r.cols[0].w / r.cols.reduce((a, c) => a + c.w, 0));
+  let sh = share(await F(d, () => self.__chrono.ui.lay.grid.rows)); ok(sh.every(x => Math.abs(x - 0.7) < 0.01), 'both chosen zones at 70 % of their row ' + JSON.stringify(sh));
+  const bar0 = await d.$('#lay-canvas .lrow[data-r="0"] .hdl.v'), b0 = await bar0.boundingBox();
+  await d.mouse.move(b0.x + b0.width / 2, b0.y + b0.height / 2); await d.mouse.down(); await d.mouse.move(b0.x + b0.width / 2 - 150, b0.y + b0.height / 2, { steps: 5 }); await d.mouse.up(); await wait(200);
+  sh = share(await F(d, () => self.__chrono.ui.lay.grid.rows)); ok(sh[0] < 0.65 && Math.abs(sh[0] - sh[1]) < 0.01, 'dragging one bar resizes the other chosen zone in proportion ' + JSON.stringify(sh));
+  await d.selectOption('#z-gen', 'M'); await wait(100);
+  ok((await F(d, () => self.__chrono.ui.lay.grid.rows.map(r => r.cols[0].zone.gender))).every(g => g === 'M'), 'a field applies to every chosen zone');
+  await d.selectOption('#z-gen', ''); await wait(100);
+  await d.click('#lay-canvas .lcell[data-r="0"][data-c="0"]', { modifiers: ['Control'] }); await wait(100);
+  ok((await d.$$('#lay-canvas .lcell.sel')).length === 1, 'Ctrl + click again takes the zone out of the choice');
   await d.click('[data-act="layori"][data-id="portrait"]'); await d.selectOption('#lay-kind', 'trial'); await wait(100);
   await shot(d, 'a8-layout-editor');
   await d.click('[data-act="laysave"]'); await wait(500);

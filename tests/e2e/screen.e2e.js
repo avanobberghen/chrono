@@ -22,6 +22,17 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   // ranking matches core.js computed by hand
   const ranked = await page.evaluate(() => { const C = self.CHRONO_CORE, evs = self.FAKE.tables.events.filter(e => e.session_id === self.__screen.st.sess.id); return C.timedRank(C.runsOf(evs).runs).map(x => x.best); });
   ok(first[3] === await page.evaluate(ms => self.CHRONO_CORE.fmt(ms), ranked[0]), 'first row is the best time ' + first[3]);
+  // text size of the screen (Admin > Live > Screens): bigger rows, fewer per page
+  const fs0 = await page.$eval('tbody td', el => parseFloat(getComputedStyle(el).fontSize));
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: { text: 150 }, updated_at: new Date().toISOString() })); await page.waitForTimeout(1200);
+  const fs1 = await page.$eval('tbody td', el => parseFloat(getComputedStyle(el).fontSize)), n1 = await page.$$eval('tbody tr', t => t.length);
+  ok(Math.abs(fs1 / fs0 - 1.5) < 0.05 && n1 === 7, 'text at 150 %: ' + fs0 + ' → ' + fs1 + 'px, ' + n1 + ' rows');
+  await shot(page, 's1b-text150');
+  await page.keyboard.press('-'); await page.waitForTimeout(1200);
+  ok(await page.$eval('tbody td', el => parseFloat(getComputedStyle(el).fontSize)) < fs1, 'the - key makes the text smaller on this device');
+  await page.keyboard.press('0');
+  await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: {}, updated_at: new Date().toISOString() })); await page.waitForTimeout(1200);
+  ok(await page.$eval('tbody td', el => parseFloat(getComputedStyle(el).fontSize)) === fs0, 'back to the normal size');
   // 2. new finish arrives in real time and is highlighted
   await page.evaluate(([T, r]) => { const n = Date.now(); self.FAKE.insert('events', { id: 'n-start', session_id: T, rider_id: r, type: 'start', ts: n - 50000, target: null, data: null, created_at: new Date().toISOString() });
     self.FAKE.insert('events', { id: 'n-fin', session_id: T, rider_id: r, type: 'finish', ts: n, target: null, data: null, created_at: new Date().toISOString() }); }, [S.T, S.riders[5].id]);

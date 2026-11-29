@@ -52,7 +52,9 @@ interface ScreenOptions { category?: string; rotate_s?: number; message?: string
   /** turning the page on the screen: auto (default), none, right (clockwise) or left */
   turn?: 'auto' | 'none' | 'right' | 'left';
   /** colours of the screen: dark (default) or light, for a bright place */
-  theme?: 'dark' | 'light'; }
+  theme?: 'dark' | 'light';
+  /** size of the results text in %, 100 when not set */
+  text?: number; }
 /** One result screen (table screens), driven from Admin > Live. (Not "Screen": that name is the browser's window.screen.) */
 interface ScreenRow { id: string; name: string; session_id: string | null; view: ScreenView; options: ScreenOptions; live: boolean; updated_at?: string;
   orientation?: 'landscape' | 'portrait';

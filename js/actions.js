@@ -179,7 +179,7 @@ document.addEventListener('click', (/** @type {any} */ e) => {
   if (!el && ui.prof && !e.target.closest('.pmenu')) { ui.prof = false; render(); return; }   // a tap outside closes the profile menu
   if (!el || el.disabled) return;
   const act = el.dataset.act; if (act !== 'prof') ui.prof = false;
-  const r = A[act](el.dataset); dirty = false;
+  const r = A[act](el.dataset, e); dirty = false;
   if (!(r && r.then) && act !== 'pdfshare' && act !== 'pdfdown') render();
   if (ui.sheet === 'people' && /^add/.test(act)) { const q = $('q'); if (q) q.focus(); }
 });

@@ -4,6 +4,8 @@
    screen.html?source=local&file=x.json  another file.     screen.html?logout   signs the screen out.
    screen.html?preview=<layout id>&session=<session id>   preview of a display layout (admins, from Admin > Live > Layouts).
    &theme=light | dark   colours for this device (otherwise: the screen's theme in Admin > Live > Screens).
+   &text=130   size of the results text in % (otherwise: the screen's setting in Admin > Live > Screens, by default 100).
+               On a computer, the + and - keys make it bigger or smaller on this device only (0 goes back).
    &rotate=left | right | none | auto   how to turn the page (otherwise: the screen's setting in Admin > Live > Screens, by default auto).
    Rankings come from core.js (training) or from the ranking published by the competition PC (published_results). */
 (() => {
@@ -19,7 +21,7 @@ const SCREEN = (Q.get('ecran') || Q.get('screen') || 'ecran1').toLowerCase().rep
 const PREVIEW = Q.get('preview'), PSESSION = Q.get('session');
 const LOCAL = Q.get('source') === 'local', FILE = (Q.get('file') || 'live.json').replace(/[^\w.\-\/]/g, '');
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0';
-const ROWS = 11;            // rows per page: the layout is sized in vh so that 11 rows always fit
+const ROWS = 11;            // rows per page at the normal text size: the layout is sized in vh so that 11 rows always fit (fewer with bigger text)
 const FRESH_MS = 20000;     // a result this recent is highlighted
 
 const LS = {
@@ -194,7 +196,7 @@ function draw() {
     root.innerHTML = `<div class="tv">${head(SET.clubName || SET.appName, '')}<main class="center"><p class="msg">${esc(m.text)}</p></main>${foot(null)}</div>`; return;
   }
   if (m.kind === 'layout') { drawLayout(m); return; }
-  const per = m.message ? ROWS - 1 : ROWS, S = slidesOf(m.tables, per); if (slide >= S.length) slide = 0;   // the banner takes one row
+  const fit1 = Math.max(3, Math.floor(ROWS / textScale() + 0.01)), per = m.message ? fit1 - 1 : fit1, S = slidesOf(m.tables, per); if (slide >= S.length) slide = 0;   // the banner takes one row
   const cur = S[slide], x = cur.x, rows = x.rows.slice(cur.p * per, (cur.p + 1) * per);
   const sub = [x.name, cur.n > 1 ? t('scr.page', { i: cur.p + 1, n: cur.n }) : ''].filter(Boolean).join(' · ');
   root.innerHTML = `<div class="tv">${head(m.title, sub)}<main>
@@ -219,7 +221,7 @@ function drawLayout(m) {
   const zone = (z, k, wfrac) => {
     if (z.type === 'message') return `<div class="zn zm" data-k="${k}">${z.title ? `<div class="zh"><b>${esc(z.title)}</b></div>` : ''}<div class="zmsg">${esc(z.message || '')}</div></div>`;
     if (z.type === 'logo') return `<div class="zn zl" data-k="${k}">${logo('zlg')}<div class="zclock" data-clock>${hhmm(Date.now())}</div>${z.title ? `<div class="zsub">${esc(z.title)}</div>` : ''}</div>`;
-    const x = zoneTable(z, wfrac * contentW() < 1100), S = zst[k] = zst[k] || { cap: 6, page: 0 }, n = Math.max(1, Math.ceil(x.rows.length / S.cap));
+    const x = zoneTable(z, wfrac * contentW() / textScale() < 1100), S = zst[k] = zst[k] || { cap: 6, page: 0 }, n = Math.max(1, Math.ceil(x.rows.length / S.cap));
     if (S.page >= n) S.page = 0;
     return `<div class="zn" data-k="${k}"><div class="zh"><b>${esc(x.name)}</b>${n > 1 ? `<small>${t('scr.page', { i: S.page + 1, n })}</small>` : ''}</div>
       <div class="zb">${tableHtml(x, x.rows.slice(S.page * S.cap, (S.page + 1) * S.cap))}</div></div>`;
@@ -267,28 +269,44 @@ function turnSetting() {
 /** The display itself is upright (portrait), as the system reports it: a monitor turned in the system settings counts as portrait. */
 const displayPortrait = () => { if (screen.width && screen.height && screen.width !== screen.height) return screen.height > screen.width;
   try { return /portrait/.test(screen.orientation.type); } catch (e) { return false; } };
+/** Size of the results text, as a factor (1 = normal): &text= in the link, else the screen's setting,
+    times what was chosen with the + and - keys on this device. */
+function textScale() {
+  const q = parseFloat(Q.get('text') || ''), o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
+  const pc = q > 0 ? q : +o.text > 0 ? +o.text : 100;
+  return Math.min(3, Math.max(0.5, pc / 100 * (+LS.get('textKey', 1) || 1)));
+}
+self.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+  if (e.target && /** @type {HTMLElement} */ (e.target).closest && /** @type {HTMLElement} */ (e.target).closest('input,textarea,select')) return;
+  const k = +LS.get('textKey', 1) || 1, n = e.key === '+' || e.key === '=' ? k * 1.1 : e.key === '-' ? k / 1.1 : e.key === '0' ? 1 : null;
+  if (n == null) return; LS.set('textKey', Math.round(Math.min(3, Math.max(0.4, n)) * 100) / 100); fit(); tick();
+});
 function fit() {
   // Turn only when the display sends a picture of the other shape than the screen's orientation
   // (e.g. a TV on its side fed a landscape picture). The window's own shape does not count: a window
   // that is not full screen on an upright monitor is drawn as it is.
   const W = innerWidth, H = innerHeight, want = wantOrientation(), how = turnSetting();
   const turn = how === 'right' || how === 'left' || (how === 'auto' && !!want && (want === 'portrait') !== displayPortrait());
-  const cw = turn ? H : W, ch = turn ? W : H, key = [cw, ch, turn, how].join('x');
+  const cw = turn ? H : W, ch = turn ? W : H, sc = textScale(), key = [cw, ch, turn, how, sc].join('x');
   if (key === fitKey) return; fitKey = key;
   const s = root.style; s.width = cw + 'px'; s.height = ch + 'px';
-  s.setProperty('--u', ch / 100 + 'px'); s.setProperty('--w', cw / 100 + 'px');
+  s.setProperty('--u', ch / 100 + 'px'); s.setProperty('--w', cw / 100 + 'px'); s.setProperty('--f', ch / 100 * sc + 'px');
   const left = how === 'left';
   s.transformOrigin = 'top left';
   s.transform = turn ? (left ? 'rotate(-90deg) translateX(-100%)' : 'rotate(90deg) translateY(-100%)') : '';
   root.classList.toggle('tall', ch > cw);
-  lastSig = '';
+  lastSig = ''; Object.values(zst).forEach(z => { z.page = 0; });
 }
 self.addEventListener('resize', () => { fit(); tick(); });
 // Redraw only when something visible changed (keeps the TV calm), and move through the pages
+/** @type {string | null | undefined} */
+let shownUpd;
 function tick() {
   const c = $('clock'); if (c) c.textContent = hhmm(Date.now());
   root.querySelectorAll('[data-clock]').forEach(el => { el.textContent = hhmm(Date.now()); });
   fit(); theme();
+  const upd = (st.screen && st.screen.updated_at) || null;   // the screen was changed in Admin > Live: start again from the first page
+  if (upd !== shownUpd) { if (shownUpd !== undefined) { slide = 0; slideAt = Date.now(); Object.values(zst).forEach(z => { z.page = 0; }); } shownUpd = upd; }
   const rot = (+root.dataset.rotate || 10) * 1000;
   if (Date.now() - slideAt >= rot) { slide++; slideAt = Date.now(); lastSig = ''; Object.values(zst).forEach(z => { z.page++; }); }
   const sig = JSON.stringify([phase, online, slide, st.at, st.screen && st.screen.updated_at, st.pub && st.pub.seq, (st.evs || []).length, st.local && st.local.updated, st.layout && st.layout.updated_at, fitKey, Math.floor(Date.now() / 5000)]);
