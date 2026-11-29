@@ -21,7 +21,7 @@ const SCREEN = (Q.get('ecran') || Q.get('screen') || 'ecran1').toLowerCase().rep
 const PREVIEW = Q.get('preview'), PSESSION = Q.get('session');
 const LOCAL = Q.get('source') === 'local', FILE = (Q.get('file') || 'live.json').replace(/[^\w.\-\/]/g, '');
 const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0';
-const ROWS = 11;            // rows per page at the normal text size: the layout is sized in vh so that 11 rows always fit (fewer with bigger text)
+const ROWS = 12;            // rows per page at the normal text size: the layout is sized in vh so that 12 rows always fit (fewer with bigger text)
 const FRESH_MS = 20000;     // a result this recent is highlighted
 
 const LS = {
@@ -176,13 +176,14 @@ function slidesOf(tb, per) {
 }
 
 /* ---------- drawing ---------- */
-function head(title, sub) {
-  return `<header class="top">${logo('lg')}<div class="ttl"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+/** The band at the top: logo, title, status line (club, source, last update, screen), time. */
+function head(title, sub, m) {
+  return `<header class="top">${logo('lg')}<div class="ttl"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>${info(m)}
     <div class="clock" id="clock">${hhmm(Date.now())}</div><i class="dot ${online ? 'on' : 'off'}" title="${esc(online ? t('scr.online') : t('scr.offline'))}"></i></header>`;
 }
-function foot(m) {
+function info(m) {
   const bits = [SET.clubName, m && m.source, m && m.at ? t('scr.updated', { time: hhmm(m.at, true) }) : '', online ? '' : t('scr.offline'), LOCAL ? '' : t('scr.screenId', { id: SCREEN })].filter(Boolean);
-  return `<footer class="bot">${esc(bits.join(' · '))}</footer>`;
+  return `<div class="info">${esc(bits.join(' · '))}</div>`;
 }
 function draw() {
   if (phase === 'login') { root.innerHTML = loginView(); return; }
@@ -190,19 +191,19 @@ function draw() {
   if (phase === 'setup') { root.innerHTML = `<div class="center">${logo('big')}<p>${esc(t('scr.notConfigured'))}</p></div>`; return; }
   const m = model();
   if (m.kind === 'logo' || (m.kind === 'tables' && !m.tables.length)) {
-    root.innerHTML = `<div class="tv idle">${head(SET.clubName || SET.appName, '')}<main class="center">${logo('big')}<p class="muted">${esc(m.note || (phase === 'boot' ? t('scr.loading') : t('scr.idle')))}</p></main>${foot(m)}</div>`; return;
+    root.innerHTML = `<div class="tv idle">${head(SET.clubName || SET.appName, '', m)}<main class="center">${logo('big')}<p class="muted">${esc(m.note || (phase === 'boot' ? t('scr.loading') : t('scr.idle')))}</p></main></div>`; return;
   }
   if (m.kind === 'message') {
-    root.innerHTML = `<div class="tv">${head(SET.clubName || SET.appName, '')}<main class="center"><p class="msg">${esc(m.text)}</p></main>${foot(null)}</div>`; return;
+    root.innerHTML = `<div class="tv">${head(SET.clubName || SET.appName, '', null)}<main class="center"><p class="msg">${esc(m.text)}</p></main></div>`; return;
   }
   if (m.kind === 'layout') { drawLayout(m); return; }
   const fit1 = Math.max(3, Math.floor(ROWS / textScale() + 0.01)), per = m.message ? fit1 - 1 : fit1, S = slidesOf(m.tables, per); if (slide >= S.length) slide = 0;   // the banner takes one row
   const cur = S[slide], x = cur.x, rows = x.rows.slice(cur.p * per, (cur.p + 1) * per);
   const sub = [x.name, cur.n > 1 ? t('scr.page', { i: cur.p + 1, n: cur.n }) : ''].filter(Boolean).join(' · ');
-  root.innerHTML = `<div class="tv">${head(m.title, sub)}<main>
+  root.innerHTML = `<div class="tv">${head(m.title, sub, m)}<main>
     ${m.message ? `<div class="banner">${esc(m.message)}</div>` : ''}
     ${tableHtml(x, rows)}</main>
-    ${S.length > 1 ? `<div class="pager">${S.map((_, i) => `<i class="${i === slide ? 'on' : ''}"></i>`).join('')}</div>` : ''}${foot(m)}</div>`;
+    ${S.length > 1 ? `<div class="pager">${S.map((_, i) => `<i class="${i === slide ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>`;
   root.dataset.rotate = String(m.rotate);
 }
 /** A ranking table. Column kinds: '#' = position, numbers and times right-aligned, the first text column takes the free width (names). */
@@ -226,8 +227,8 @@ function drawLayout(m) {
     return `<div class="zn" data-k="${k}"><div class="zh"><b>${esc(x.name)}</b>${n > 1 ? `<small>${t('scr.page', { i: S.page + 1, n })}</small>` : ''}</div>
       <div class="zb">${tableHtml(x, x.rows.slice(S.page * S.cap, (S.page + 1) * S.cap))}</div></div>`;
   };
-  root.innerHTML = `<div class="tv">${head(m.title, '')}<main class="zones">${rows.map((row, r) => { const sw = row.cols.reduce((a, c) => a + (c.w || 1), 0);
-    return `<div class="zr" style="flex-grow:${row.h || 1}">${row.cols.map((c, ci) => `<div class="zc" style="flex-grow:${c.w || 1}">${zone(c.zone || {}, r + '-' + ci, (c.w || 1) / sw)}</div>`).join('')}</div>`; }).join('')}</main>${foot(m)}</div>`;
+  root.innerHTML = `<div class="tv">${head(m.title, '', m)}<main class="zones">${rows.map((row, r) => { const sw = row.cols.reduce((a, c) => a + (c.w || 1), 0);
+    return `<div class="zr" style="flex-grow:${row.h || 1}">${row.cols.map((c, ci) => `<div class="zc" style="flex-grow:${c.w || 1}">${zone(c.zone || {}, r + '-' + ci, (c.w || 1) / sw)}</div>`).join('')}</div>`; }).join('')}</main></div>`;
   root.dataset.rotate = String(m.rotate);
   // How many rows fit in each zone: measured on the drawn page, then drawn again if it changed
   let changed = false;

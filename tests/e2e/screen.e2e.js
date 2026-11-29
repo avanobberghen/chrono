@@ -15,7 +15,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   ok((await page.textContent('.err')).includes('incorrect'), 'wrong password message');
   await page.fill('#l-pass', 'pw'); await page.click('#login button');
   await page.waitForSelector('table'); await page.waitForTimeout(300);
-  const rows = await page.$$eval('tbody tr', t => t.length); ok(rows === 11, 'general ranking: 11 rows on page 1 (got ' + rows + ')');
+  const rows = await page.$$eval('tbody tr', t => t.length); ok(rows === 12, 'general ranking: 12 rows on page 1 (got ' + rows + ')');
   ok((await page.textContent('.ttl small')).includes('1/2'), 'page indicator 1/2');
   const first = await page.$$eval('tbody tr:first-child td', t => t.map(x => x.textContent));
   await shot(page, 's1-general');
@@ -26,7 +26,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const fs0 = await page.$eval('tbody td', el => parseFloat(getComputedStyle(el).fontSize));
   await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { options: { text: 150 }, updated_at: new Date().toISOString() })); await page.waitForTimeout(1200);
   const fs1 = await page.$eval('tbody td', el => parseFloat(getComputedStyle(el).fontSize)), n1 = await page.$$eval('tbody tr', t => t.length);
-  ok(Math.abs(fs1 / fs0 - 1.5) < 0.05 && n1 === 7, 'text at 150 %: ' + fs0 + ' → ' + fs1 + 'px, ' + n1 + ' rows');
+  ok(Math.abs(fs1 / fs0 - 1.5) < 0.05 && n1 === 8, 'text at 150 %: ' + fs0 + ' → ' + fs1 + 'px, ' + n1 + ' rows');
   await shot(page, 's1b-text150');
   await page.keyboard.press('-'); await page.waitForTimeout(1200);
   ok(await page.$eval('tbody td', el => parseFloat(getComputedStyle(el).fontSize)) < fs1, 'the - key makes the text smaller on this device');
@@ -59,7 +59,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const th = await page.$$eval('th', t => t.map(x => x.textContent)); ok(th.includes('Points') && th.includes('Pén.'), 'trial columns ' + th.join('|'));
   const tr = await page.evaluate(() => { const C = self.CHRONO_CORE; return C.trialRank(self.__screen.st.evs, self.__screen.st.sess.rider_ids).map(x => x.pts); });
   const shown = await page.$$eval('tbody tr td:nth-child(4)', t => t.map(x => +x.textContent));
-  ok(JSON.stringify(shown) === JSON.stringify(tr.slice(0, 11)), 'trial points match core.js: ' + shown.join(','));
+  ok(JSON.stringify(shown) === JSON.stringify(tr.slice(0, 12)), 'trial points match core.js: ' + shown.join(','));
   await shot(page, 's5-trial');
   // 5. ranking published by the competition PC replaces the computed one
   await page.evaluate(K => self.FAKE.insert('published_results', { session_id: K, seq: 3, source: 'excel', published_at: new Date().toISOString(), payload: { title: 'Trial du club — officiel', tables: [
@@ -67,7 +67,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
     { name: 'U15', columns: ['#', 'Dossard', 'Nom', 'Club', 'Points', 'Pén.'], rows: [[1, 31, 'Hugo Petit', 'CBC', 52, 1]] }] } }), S.K);
   await page.waitForTimeout(1000);
   ok((await page.textContent('.ttl b')).includes('officiel'), 'published title');
-  ok((await page.textContent('.bot')).includes('classement officiel'), 'source shown: official ranking');
+  ok((await page.textContent('.info')).includes('classement officiel'), 'source shown: official ranking');
   await shot(page, 's6-published');
   await page.evaluate(() => self.FAKE.update('screens', 'ecran1', { view: 'category', options: { category: 'U15' }, updated_at: new Date().toISOString() }));
   await page.waitForTimeout(1000);
@@ -93,7 +93,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await shot(page, 's10-portrait');
   ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), 'portrait: no overflow');
   await page.setViewportSize({ width: 1280, height: 720 }); await page.waitForTimeout(300);
-  ok(await page.evaluate(() => { const m = document.querySelector('main'), tb = document.querySelector('table'); return tb.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1; }), 'landscape: 11 rows fit');
+  ok(await page.evaluate(() => { const m = document.querySelector('main'), tb = document.querySelector('table'); return tb.getBoundingClientRect().bottom <= m.getBoundingClientRect().bottom + 1; }), 'landscape: 12 rows fit');
   // 8b. display layout on a portrait screen, shown on a landscape output: turned by a quarter turn
   await page.evaluate(() => { self.FAKE.offline = false; dispatchEvent(new Event('online')); });   // network back: the screen reconnects
   await page.evaluate(([L, T]) => self.FAKE.update('screens', 'ecran1', { layout_id: L, orientation: 'portrait', session_id: T, live: true, updated_at: new Date().toISOString() }), [S.LAYOUT, S.T]);
@@ -124,7 +124,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   // preview of a layout by an admin
   const pv = await ctx.newPage(); await pv.addInitScript(([tables, accounts]) => { self.FAKE = { tables, accounts, user: { id: accounts['admin@x.fr'].id, email: 'admin@x.fr' } }; }, [S.tables, S.accounts]);
   await pv.goto(BASE + 'screen.html?preview=' + S.LAYOUT + '&session=' + S.T); await pv.waitForSelector('.zn', { timeout: 5000 });
-  ok((await pv.$$('.zn')).length === 5 && (await pv.textContent('.bot')).includes('aperçu'), 'admin preview of a layout');
+  ok((await pv.$$('.zn')).length === 5 && (await pv.textContent('.info')).includes('aperçu'), 'admin preview of a layout');
   // portrait monitor (turned in the system settings) with a window that is not full screen: nothing is turned
   const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 720 }, screen: { width: 1080, height: 1920 }, locale: 'fr-FR' });
   await ctx2.route(/supabase-js/, r => r.fulfill({ contentType: 'application/javascript', body: FAKE }));
@@ -144,7 +144,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   const p3 = await ctx.newPage(); const e3 = []; p3.on('pageerror', e => e3.push(e.message));
   let cdn = 0; await p3.route(/supabase-js/, r => { cdn++; r.abort(); });
   await p3.goto(BASE + 'screen.html?source=local'); await p3.waitForSelector('table');
-  ok((await p3.textContent('.bot')).includes('PC de compétition') && cdn === 0, 'local mode: live.json shown, no Supabase loaded');
+  ok((await p3.textContent('.info')).includes('PC de compétition') && cdn === 0, 'local mode: live.json shown, no Supabase loaded');
   await shot(p3, 's11-local');
   fs.writeFileSync(path.join(ROOT, 'live.json'), JSON.stringify({ title: 'Trial — PC local', updated: Date.now(), layout: { name: 'x', orientation: 'landscape', grid: { rows: [{ h: 1, cols: [{ w: 1, zone: { type: 'ranking', category: 'U11' } }, { w: 1, zone: { type: 'ranking', title: 'U13 F' } }] }] } },
     tables: [{ name: 'U11', columns: ['#', 'Nom', 'Points'], rows: [[1, 'Tom', 30]] }, { name: 'U13 F', columns: ['#', 'Nom', 'Points'], rows: [[1, 'Lina', 28], [2, 'Zoé', 20]] }] }));

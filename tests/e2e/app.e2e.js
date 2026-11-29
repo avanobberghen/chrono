@@ -138,6 +138,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   // ---------- display layouts: editor ----------
   await d.click('[data-act="go"][data-id="layouts"]'); await wait(300);
   ok((await d.$$('.zcard.lay')).length === 1, 'Layouts page lists the saved layout');
+  await shot(d, 'a7b-layouts');
   await d.click('[data-act="laynew"]'); await wait(200);
   await d.fill('#lay-name', 'Test U11'); await d.dispatchEvent('#lay-name', 'change');
   await d.click('[data-act="zaddcol"]'); await wait(100);

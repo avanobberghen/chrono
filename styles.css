@@ -316,7 +316,16 @@ body.desk .gobar{left:272px}
 .pgroup{font:700 11px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
 .psep{height:1px;background:var(--line);margin:4px 0}
 /* 1.15: display layouts (js/layouts.js) */
-.lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-items:start}
+.lays{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:18px;align-items:start}
+.zcard.lay{display:flex;flex-direction:column;gap:14px;padding:18px}
+.lhead{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lhead b{font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+.lhead small{color:var(--muted);font-size:13px}
+.lmeta{display:flex;flex-wrap:wrap;gap:6px}
+.lmeta .tag{margin:0}
+.ltools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ltools .grow{flex:1}
+.zcard.lay .lcell b{font-size:12px;white-space:normal;overflow-wrap:anywhere}
 .lgrid{display:flex;flex-direction:column;gap:4px;background:#0A1626;border-radius:10px;padding:6px;aspect-ratio:16/9;width:100%}
 .lgrid.o-portrait{aspect-ratio:9/16;max-height:340px;width:auto;align-self:center}
 .lrow{display:flex;gap:4px;flex-basis:0;min-height:0}

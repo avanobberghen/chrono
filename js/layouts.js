@@ -44,10 +44,14 @@ function layoutsView() {
   if (noScreens || noLayouts) return `<div class="hint lock on">${t('lay.needDb')}</div>`;
   if (ui.lay) return layoutEditor(ui.lay);
   const used = id => db.screens.filter(x => x.layout_id === id).map(x => x.name);
-  const card = L => `<div class="zcard lay"><div class="zhead"><b class="grow">${esc(L.name)}<small>${t('lay.o.' + L.orientation)} · ${L.kind ? t('kind.' + L.kind) : t('lay.anyKind')}${used(L.id).length ? ' · ' + esc(t('lay.usedBy', { names: used(L.id).join(', ') })) : ''}</small></b></div>
+  // One card per layout: name, what it is for and which screens use it, the zones, then the actions
+  const card = L => { const u = used(L.id);
+    return `<div class="zcard lay"><div class="lhead"><b>${esc(L.name)}</b>
+      <div class="lmeta"><span class="tag">${t('lay.o.' + L.orientation)}</span><span class="tag">${L.kind ? t('kind.' + L.kind) : t('lay.anyKind')}</span></div>
+      ${u.length ? `<small>${esc(t('lay.usedBy', { names: u.join(', ') }))}</small>` : ''}</div>
     ${gridHtml(L, false)}
-    <div class="tools"><button class="primary" data-act="layedit" data-id="${L.id}">${t('lay.edit')}</button><button class="ghost" data-act="laydup" data-id="${L.id}">${t('dup.button')}</button>
-      <button class="ghost danger" data-act="laydel" data-id="${L.id}">${t(ui.layDel === L.id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`;
+    <div class="ltools"><button class="primary" data-act="layedit" data-id="${L.id}">${t('lay.edit')}</button><button class="ghost" data-act="laydup" data-id="${L.id}">${t('dup.button')}</button>
+      <span class="grow"></span><button class="ghost danger" data-act="laydel" data-id="${L.id}">${t(ui.layDel === L.id ? 'live.confirmDelete' : 'results.delete')}</button></div></div>`; };
   return `<div class="note">${t('lay.help')}</div><div class="tools"><button class="primary" data-act="laynew">+ ${t('lay.new')}</button></div>
     <div class="lays">${db.layouts.map(card).join('') || `<div class="hint">${t('lay.none')}</div>`}</div>`;
 }
