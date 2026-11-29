@@ -175,8 +175,12 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
   await d.click('[data-act="go"][data-id="live"]'); await wait(300);
   await d.selectOption('#sc-ecran1-lay', S.LAYOUT); await d.selectOption('#sc-ecran1-ori', 'landscape'); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);
   ok((await F(d, () => self.FAKE.tables.screens[0].layout_id)) !== S.LAYOUT && (await d.textContent('.toast')).toLowerCase().includes('vertical'), 'portrait layout refused on a landscape screen');
-  await d.selectOption('#sc-ecran1-ori', 'portrait'); await d.selectOption('#sc-ecran1-turn', 'left'); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(400);
+  await d.selectOption('#sc-ecran1-ori', 'portrait'); await d.selectOption('#sc-ecran1-turn', 'left'); await d.click('[data-act="scband"][data-id="ecran1"][data-band="violet"]'); await wait(100);
+  ok((await d.$$('[data-act="scband"][data-id="ecran1"][aria-pressed="true"]')).length === 1 && (await d.$eval('#sc-ecran1-turn', el => el.value)) === 'left', 'colour chosen, other settings kept');
+  await shot(d, 'a9-screen-colours');
+  await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(400);
   ok((await F(d, () => self.FAKE.tables.screens[0].options.turn)) === 'left', 'picture rotation saved with the screen');
+  ok((await F(d, () => self.FAKE.tables.screens[0].options.band)) === 'violet', 'title colour saved with the screen');
   ok(await d.$eval('#sc-ecran1-view', el => el.offsetParent === null) && await d.$eval('#sc-ecran1-msg', el => el.offsetParent === null) && await d.$eval('#sc-ecran1-rot', el => el.offsetParent !== null), 'with a layout: simple display settings hidden, page change kept');
   const scr1 = await F(d, () => self.FAKE.tables.screens[0]); ok(scr1.layout_id === S.LAYOUT && scr1.orientation === 'portrait', 'screen gets the layout and the portrait orientation');
   const lid = saved.id; await d.selectOption('#sc-ecran1-lay', lid); await d.selectOption('#sc-ecran1-sid', S.T); await d.click('[data-act="scrsave"][data-id="ecran1"]'); await wait(300);

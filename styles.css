@@ -383,3 +383,11 @@ body.desk .fgrid .sm2{grid-column:auto}
   form.inline[data-form="youth"] input,form.inline[data-form="youth"] select{flex:none!important;width:100%}
 }
 body.desk form.inline[data-form="youth"] #new-grp,body.desk form.inline[data-form="youth"] #new-cat{flex:0 1 150px!important}
+
+/* Screens: colour of the zone title bands */
+.fgrid .full{grid-column:1/-1}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;padding-top:4px}
+.sw{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:var(--c);padding:0;cursor:pointer;position:relative}
+.sw.club{background:conic-gradient(var(--accent) 0 50%,#13345C 50% 100%)}
+.sw[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:2px}
+.sw[aria-pressed="true"]::after{content:"✓";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:17px;text-shadow:0 1px 2px rgba(0,0,0,.6)}

@@ -245,6 +245,8 @@ The gender of each rider is set in **Admin > Riders** (when adding a rider, by t
 
 Each screen is **Dark** (default) or **Light**: choose it when adding the screen, or later on its card (**Screen theme**). Both use strong contrast (bold zone titles on a coloured band, rows in alternate shades, thick borders between zones) so that the results stay readable outdoors; light suits a sunny place, dark a hall or the evening. `&theme=light` or `&theme=dark` in the screen's link overrides it for that device.
 
+**Colour of the zone titles**: the club colour by default, or one of 12 colours (blue, navy, teal, green, olive, orange, red, raspberry, violet, plum, slate, graphite), chosen on the screen's card. Each colour has a shade for dark screens and one for light screens, always with white text (contrast at least 4.9:1). Positions 1, 2 and 3 are shown as gold, silver and bronze medals.
+
 ### Text size
 
 Each screen has a **Text size** (on its card, 70 % to 200 %, 100 % by default) for the results: rankings, zone titles, messages. Bigger text means fewer rows per page; the pages change by themselves. `&text=130` in the screen's link overrides it for that device. On a computer plugged into the screen (HDMI), the **+** and **−** keys make the text bigger or smaller on that computer only, and **0** goes back to the screen's setting.

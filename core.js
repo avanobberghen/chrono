@@ -74,5 +74,16 @@ function fmt(ms, dec) {
   return m + ':' + (f < 10 ? '0' : '') + f.toFixed(dec);
 }
 
-return { voidedOf, runsOf, timedRank, tpts, trialsOf, trialRank, fmt };
+/** Colours for the zone title bands of a result screen (Admin > Live > Screens), with white text.
+ *  Each has a shade for dark screens and one for light screens; white on each is at least 4.9:1 (readable outdoors). */
+const bands = [
+  { id: 'blue', dark: '#2563C9', light: '#1D4F9E' }, { id: 'navy', dark: '#2B5797', light: '#13345C' },
+  { id: 'teal', dark: '#0E7C83', light: '#0B6268' }, { id: 'green', dark: '#1E7B45', light: '#17633A' },
+  { id: 'olive', dark: '#5C6A12', light: '#4B570E' }, { id: 'orange', dark: '#B5500C', light: '#97420A' },
+  { id: 'red', dark: '#B42620', light: '#981F1A' }, { id: 'raspberry', dark: '#A51C5C', light: '#89174C' },
+  { id: 'violet', dark: '#6A3FB0', light: '#573392' }, { id: 'plum', dark: '#7D2C71', light: '#66245C' },
+  { id: 'slate', dark: '#44546A', light: '#364457' }, { id: 'graphite', dark: '#4A515C', light: '#1F2329' }
+];
+
+return { voidedOf, runsOf, timedRank, tpts, trialsOf, trialRank, fmt, bands };
 })();

@@ -11,6 +11,10 @@ const A = {
   // Computer layout: profile menu and side menu
   prof() { ui.prof = !ui.prof; },
   // Theme of the screen being added (Screens page): no redraw, so that what was typed in the form stays
+  // Colour of the title bands on a screen's card: no redraw, so that the other settings of the card stay as chosen
+  scband(d) { const inp = $('sc-' + d.id + '-band'); if (!inp) return Promise.resolve(); inp.value = d.band || '';
+    document.querySelectorAll(`[data-act="scband"][data-id="${d.id}"]`).forEach((/** @type {HTMLElement} */ b) => { const on = String(b.dataset.band === inp.value); b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); });
+    return Promise.resolve(); },
   nstheme(d) { ui.nsTheme = d.id === 'light' ? 'light' : 'dark'; document.querySelectorAll('[data-act="nstheme"]').forEach((/** @type {HTMLElement} */ b) => { const on = String(b.dataset.id === ui.nsTheme); b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); }); return Promise.resolve(); },
   go(d) { if (d.id === 'home') { A.home(); return; } ui.view = 'admin'; ui.sid = null; subscribeSession(null); A.atab(d); if (d.id === 'youth' || d.id === 'coach') pullCoaches().then(() => render(true)); },
   atab(d) { ui.adminTab = d.id; ui.scrDel = null; ui.layDel = null; if (d.id !== 'layouts') ui.lay = null; if (d.id === 'live' || d.id === 'layouts') Promise.all([pullScreens(), pullLayouts()]).then(() => render(true)); },
@@ -213,6 +217,8 @@ function importRiders(rows) {
 const csvRows = txt => txt.replace(/^﻿/, '').split(/\r?\n/).map(l => l.split(/[;,\t]/).map(c => c.trim().replace(/^"|"$/g, ''))).filter(r => r[0] && !/^(name|nom|prénom|prenom|vorname)$/i.test(r[0]));
 document.addEventListener('change', (/** @type {any} */ e) => {
   if (layoutChange(e.target)) return;   // a field of the layout editor (layouts.js)
+  if (/^sc-.+-theme$/.test(e.target.id)) { const c = e.target.closest('.scr'), th = e.target.value === 'light' ? 'light' : 'dark';   // colours shown in the shade of the theme
+    if (c) c.querySelectorAll('.sw[data-dark]').forEach((/** @type {HTMLElement} */ b) => { b.style.setProperty('--c', b.dataset[th]); }); return; }
   if (/^sc-.+-lay$/.test(e.target.id)) { const c = e.target.closest('.scr'); if (c) c.classList.toggle('has-lay', !!e.target.value); return; }   // a layout replaces the simple display: hide its fields
   const id = e.target.id, s = cur();
   if (e.target.dataset && e.target.dataset.opt) { ui.exp[e.target.dataset.opt] = e.target.checked; render(); return; }

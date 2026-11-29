@@ -60,13 +60,18 @@ function screenTheme() {
   const o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
   return o.theme === 'light' ? 'light' : 'dark';
 }
+/** Colour of the zone title bands, chosen per screen (none: the club colour). */
+function screenBand() {
+  const o = (LOCAL ? (st.local && st.local.screen) : st.screen && st.screen.options) || {};
+  return CORE.bands.find(b => b.id === o.band) || null;
+}
 function theme() {
-  const want = screenTheme(); if (want === themeNow) return; themeNow = want;
+  const want = screenTheme(), band = screenBand(), key = want + '|' + (band ? band.id : ''); if (key === themeNow) return; themeNow = key;
   const p = (want === 'light' ? SET.light : SET.dark) || {}, ok = v => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim());
   const map = { accent: 'accent', accentInk: 'accent-ink', go: 'go', stop: 'stop', split: 'split' };
   const css = Object.keys(map).filter(k => ok(p[k])).map(k => '--' + map[k] + ':' + p[k].trim()).join(';');
   let el = document.getElementById('tv-theme'); if (!el) { el = document.createElement('style'); el.id = 'tv-theme'; document.head.appendChild(el); }
-  el.textContent = 'body{' + css + '}';
+  el.textContent = 'body{' + css + '}' + (band ? `body.tv-${want}{--band:${want === 'light' ? band.light : band.dark};--band-ink:#FFFFFF}` : '');
   document.body.classList.toggle('tv-light', want === 'light'); document.body.classList.toggle('tv-dark', want !== 'light');
   const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', want === 'light' ? '#DCE3EC' : '#03060C');
   document.title = t('scr.title') + ' · ' + (SET.clubName || SET.appName);
@@ -206,13 +211,15 @@ function draw() {
     ${S.length > 1 ? `<div class="pager">${S.map((_, i) => `<i class="${i === slide ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>`;
   root.dataset.rotate = String(m.rotate);
 }
+/** Positions 1, 2 and 3 in a gold, silver or bronze circle. */
+const medal = c => { const m = /^\s*([123])\.?\s*$/.exec(String(c)); return m ? `<span class="medal m${m[1]}">${m[1]}</span>` : esc(c); };
 /** A ranking table. Column kinds: '#' = position, numbers and times right-aligned, the first text column takes the free width (names). */
 function tableHtml(x, rows) {
   const num = c => typeof c === 'number' || /^[\d:.,\s+\-–]*$/.test(String(c));
   const kind = x.columns.map((c, i) => i === 0 && c === '#' ? 'pos' : x.rows.length && x.rows.every(r => num(r.c[i])) ? 'n' : 'txt');
   const nm = kind.indexOf('txt'); if (nm >= 0) kind[nm] = 'nm';
   return `<table><thead><tr>${x.columns.map((c, i) => `<th class="${kind[i]}">${esc(c)}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(r => `<tr class="${r.fresh ? 'fresh' : ''}">${r.c.map((c, i) => `<td class="${kind[i] || ''}">${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${x.columns.length}">${esc(x.missing ? t('scr.noTable', { name: x.name }) : t('scr.noResults'))}${x.hint ? `<small class="hint">${esc(x.hint)}</small>` : ''}</td></tr>`}</tbody></table>`;
+    <tbody>${rows.map(r => `<tr class="${r.fresh ? 'fresh' : ''}">${r.c.map((c, i) => `<td class="${kind[i] || ''}">${kind[i] === 'pos' ? medal(c) : esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td class="muted" colspan="${x.columns.length}">${esc(x.missing ? t('scr.noTable', { name: x.name }) : t('scr.noResults'))}${x.hint ? `<small class="hint">${esc(x.hint)}</small>` : ''}</td></tr>`}</tbody></table>`;
 }
 // Pages of each zone: rows that fit (measured after drawing) and the page shown
 /** @type {Record<string, { cap: number, page: number }>} */

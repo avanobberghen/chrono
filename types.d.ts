@@ -54,7 +54,9 @@ interface ScreenOptions { category?: string; rotate_s?: number; message?: string
   /** colours of the screen: dark (default) or light, for a bright place */
   theme?: 'dark' | 'light';
   /** size of the results text in %, 100 when not set */
-  text?: number; }
+  text?: number;
+  /** colour of the zone title bands, an id of CHRONO_CORE.bands; the club colour when not set */
+  band?: string; }
 /** One result screen (table screens), driven from Admin > Live. (Not "Screen": that name is the browser's window.screen.) */
 interface ScreenRow { id: string; name: string; session_id: string | null; view: ScreenView; options: ScreenOptions; live: boolean; updated_at?: string;
   orientation?: 'landscape' | 'portrait';
@@ -111,6 +113,8 @@ interface ChronoCore {
   trialsOf(evs: TapEvent[]): TrialPassage[];
   trialRank(evs: TapEvent[], ids: string[]): TrialRow[];
   fmt(ms: number | null | undefined, dec?: number): string;
+  /** colours for the zone title bands of a result screen */
+  bands: { id: string; dark: string; light: string }[];
 }
 
 /* ---------- the app's own data on the phone ---------- */
