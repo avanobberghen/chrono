@@ -10,8 +10,8 @@ jobs:
     name: Rankings (core.js) and syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Syntax of every script
@@ -34,7 +34,7 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Access rules, role by role
         run: bash tests/db/run.sh
 
@@ -42,8 +42,8 @@ jobs:
     name: App and result screen in a browser
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Install Playwright and Chromium
@@ -56,7 +56,7 @@ jobs:
         run: npm run e2e
       - name: Keep the screenshots when a test fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: screenshots
           path: tests/e2e/shots/

@@ -10,7 +10,7 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Call the database
         run: |
           URL=$(grep -oP "SUPABASE_URL:\s*'\K[^']+" config.js | grep -oP '^https://[^/]+')
