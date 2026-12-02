@@ -91,6 +91,7 @@ const { ROOT, serve, launch, shot, ok, done, FAKE, wait } = require('./helpers')
     for (const tab of ['chrono', 'results', 'analysis', 'gpx', 'export', 'setup']) {
       await a.click(`[data-act="tab"][data-id="${tab}"]`); await wait(tab === 'export' ? 1500 : 250);
       ok((await a.textContent('#app')).length > 200 && errs.length === e0, `${sid === S.T ? 'timed' : 'trial'} session, tab ${tab}`);
+      if (process.env.SHOTS && tab === 'export' && sid === S.T && await F(a, () => !!self.__chrono.ui.pdf)) require('fs').writeFileSync(require('path').join(__dirname, 'shots', 'export-timed.pdf'), Buffer.from(await F(a, () => Array.from(self.__chrono.ui.pdf.bytes))));   // to look at
     }
   }
   ok(await F(a, () => !!self.__chrono.ui.pdf), 'PDF prepared in the Export tab');

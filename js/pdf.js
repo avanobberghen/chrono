@@ -260,7 +260,8 @@ async function buildReport(s, opt) {
       const allT = fin.map(x => x.end - x.start), lo = Math.min(...allT), hi = Math.max(...allT), pad = Math.max(500, (hi - lo) * .06), a0 = lo - pad, a1 = hi + pad;
       const catsAll = ui.cat ? [] : catsOf(riders);
       const chart = (x, w) => {
-        const LX = x + 92, RW = w - 96, X = v => LX + (v - a0) / (a1 - a0) * RW, rowH = 11, ticks = [0, 1, 2, 3].map(i => a0 + (a1 - a0) * (i + .5) / 4);
+        // names on the left edge of the block, the time axis right after the longest name
+        const NW = Math.min(92, Math.max(...riders.map(r => P.width(rname(r), 7.5, false))) + 8), LX = x + NW, RW = w - NW - 4, X = v => LX + (v - a0) / (a1 - a0) * RW, rowH = 11, ticks = [0, 1, 2, 3].map(i => a0 + (a1 - a0) * (i + .5) / 4);
         heading(t('analysis.everyRun'), x, w, t('export.everyRunShort'));
         let top0 = y;
         const axis = () => { ticks.forEach(v => { P.line(X(v), top0, X(v), y, { color: LINE, lw: .35 }); P.text(X(v), y + 8, fmt(v, 1), { size: 6.5, color: MUTED, align: 'center' }); }); y += 11; };
@@ -268,7 +269,7 @@ async function buildReport(s, opt) {
         riders.forEach(r => {
           if (!single && y + rowH + 12 > BOTTOM) { axis(); newPage(); top0 = y; }
           const cy = y + 5.5, rs = byRider(r), b = bestOf(r), avg = rs.reduce((a, q) => a + q.end - q.start, 0) / rs.length;
-          P.text(LX - 6, cy + 2.6, rname(r), { size: 7.5, align: 'right', max: 86 });
+          P.text(x, cy + 2.6, rname(r), { size: 7.5, max: NW - 6 });
           P.line(LX, cy, LX + RW, cy, { color: LINE, lw: .35, dash: [1, 2] });
           if (rs.length > 1) P.line(X(avg), cy - 4, X(avg), cy + 4, { color: MUTED, lw: 1.2 });
           rs.forEach(q => { const v = q.end - q.start; if (v === b) P.circle(X(v), cy, 3, { fill: ACC }); else P.circle(X(v), cy, 2.5, { fill: '#FFFFFF', stroke: ACC, lw: 1 }); });
@@ -278,7 +279,7 @@ async function buildReport(s, opt) {
       };
       const catTable = (x, w) => { heading(t('analysis.byCategory'), x, w); table([{ label: t('cat.label'), bold: true }, { label: t('analysis.ridersCol'), w: 34, align: 'right' }, { label: t('results.best'), w: 44, align: 'right', bold: true }, { label: t('export.typical'), w: 44, align: 'right' }],
         catsAll.map(c => { const rs = riders.filter(r => rcat(r) === c), b = rs.map(bestOf); return [c, String(rs.length), fmt(b[0]), fmt(med(b))]; }), { x: single || inSide ? x : null, w }); };
-      if (catsAll.length > 1) side(CW * .64, chart, catTable); else chart(M, CW);
+      if (catsAll.length > 1) side((CW - 14) / 2, chart, catTable); else chart(M, CW);   // same columns as the maps above
 
       // Per rider: progress during the session, best sectors, ideal time
       const nS = Math.max(0, ...fin.filter(x => !x.laps.length).map(x => x.splits.length)), multi = riders.some(r => byRider(r).length > 1);
